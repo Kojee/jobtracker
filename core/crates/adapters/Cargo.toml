@@ -1,0 +1,21 @@
+[package]
+name = "jobtracker-adapters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "ATS and site adapters plus the URL-shape registry (detect_adapter)"
+
+[lib]
+name = "adapters"
+
+[dependencies]
+types = { workspace = true }
+scrape = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+regex = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+types = { workspace = true, features = ["test-support"] }

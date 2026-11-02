@@ -1,0 +1,22 @@
+[package]
+name = "jobtracker-types"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Contract crate: domain types, scrape types, HTTP abstraction, filters and MCP tool shapes"
+
+[lib]
+name = "types"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+url = { workspace = true }
+
+[features]
+default = []
+# Replay recorded HTTP fixtures (core/fixtures) through the HttpClient trait in tests.
+test-support = []

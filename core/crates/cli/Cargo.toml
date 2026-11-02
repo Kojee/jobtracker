@@ -1,0 +1,25 @@
+[package]
+name = "jobtracker-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Headless CLI over the core: scans, exports, imports; also runs the server without a UI"
+
+[[bin]]
+name = "jobtracker"
+path = "src/main.rs"
+
+[dependencies]
+types = { workspace = true }
+model = { workspace = true }
+scrape = { workspace = true }
+adapters = { workspace = true }
+docs = { workspace = true }
+mcp = { workspace = true }
+server = { workspace = true }
+clap = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+rusqlite = { workspace = true }
+chrono = { workspace = true }

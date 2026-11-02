@@ -1,0 +1,17 @@
+[package]
+name = "jobtracker-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "SQLite storage: migrations, queries and services (upsert, priority, dedup, documents metadata)"
+
+[lib]
+name = "model"
+
+[dependencies]
+types = { workspace = true }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }

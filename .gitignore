@@ -1,0 +1,10 @@
+/target
+**/*.rs.bk
+/apps/macos/**/xcuserdata/
+/apps/macos/**/DerivedData/
+/apps/windows/**/bin/
+/apps/windows/**/obj/
+/data/
+.DS_Store
+/core/fixtures/_record.log
+/core/fixtures/_summary.json

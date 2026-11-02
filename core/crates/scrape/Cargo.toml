@@ -1,0 +1,21 @@
+[package]
+name = "jobtracker-scrape"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "HTTP client, html→text, generic page fetching, pagination, embedded ATS detection, detail pages"
+
+[lib]
+name = "scrape"
+
+[dependencies]
+types = { workspace = true }
+reqwest = { workspace = true }
+scraper = { workspace = true }
+regex = { workspace = true }
+url = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+types = { workspace = true, features = ["test-support"] }

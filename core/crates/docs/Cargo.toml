@@ -1,0 +1,17 @@
+[package]
+name = "jobtracker-docs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "CV and cover letter documents: revisions, Tectonic compilation, sent snapshots"
+
+[lib]
+name = "docs"
+
+[dependencies]
+types = { workspace = true }
+model = { workspace = true }
+regex = { workspace = true }
+chrono = { workspace = true }
+# Package 6 adds `tectonic` here after the package-9 spike settles the bundle strategy.
