@@ -13,7 +13,7 @@ Fable merges each wave, runs the integration checks, and fixes the contract laye
 
 | Area | Decision | Why |
 |---|---|---|
-| Core | One Rust library (`core/`) holding the data model, scrapers, filters, priority, documents, LaTeX, local HTTP API and MCP server | Business logic exists once. Tectonic is a Rust crate, so compilation becomes a library call. Official MCP Rust SDK (`rmcp`). |
+| Core | One Rust library (`core/`) holding the data model, scrapers, filters, priority, documents, LaTeX, local HTTP API and MCP server | Business logic exists once. Tectonic is a Rust crate, so compilation becomes a library call. Official MCP Rust SDK (`rmcp`). Storage is rusqlite (sync), not sqlx: the core is synchronous and called from FFI. |
 | macOS UI | Swift + SwiftUI, core linked via UniFFI | Native look, PDFKit, Swift Charts, Keychain, Sparkle. |
 | Windows UI | C# + WinUI 3, core via `uniffi-bindgen-cs` | Native look, WebView2 for editor and PDF, MSIX packaging. |
 | Agent integration | MCP server inside the app process, streamable HTTP on localhost, exposing tools + prompts; plus a Claude Code plugin bundling the skills and the server config | Agents connect to a URL; nothing extra to install. Prompts make `/match` etc. available to any MCP client; the plugin gives Claude Code users subagent fan-out and one-command install. |
@@ -27,7 +27,7 @@ Fable merges each wave, runs the integration checks, and fixes the contract laye
 jobtracker/
   core/                      Rust workspace
     crates/types/            CONTRACT: domain structs, Job/FetchResult, JSON shapes for every MCP tool, error type
-    crates/model/            SQLite (sqlx), migrations, queries, services
+    crates/model/            SQLite (rusqlite), migrations, queries, services
     crates/scrape/           http client, html→text, filters, fetch_html, pagination
     crates/adapters/         one module per ATS/site adapter + detect_adapter registry
     crates/docs/             documents, revisions, tectonic compile, cover-letter template
