@@ -287,3 +287,16 @@ enum Fixtures {
                   })
     }
 }
+
+// MARK: - Connect (package 21)
+
+extension Fixtures {
+    /// What `importDjango` returns (core/crates/cli/src/import_django.rs), trimmed.
+    static let djangoImportReportJSON = """
+    {"source":"/Users/me/repos/job-app/data","target":"/tmp/jobtracker-preview","replaced":false,
+     "tables":{"company":{"source":42,"imported":42},"position":{"source":515,"imported":515},
+               "comment":{"source":12,"imported":12},"document":{"source":30,"imported":30}},
+     "files_copied":318,"files_missing":["/Users/me/old/cv.pdf"],
+     "warnings":["1 files referenced by the database are missing"],"duration_ms":1840}
+    """
+}
