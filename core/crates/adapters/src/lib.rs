@@ -31,4 +31,4 @@ pub mod intervieweb;
 pub mod reply;
 pub mod sf_unify;
 
-pub use registry::{adapter_for, detect_adapter, Detected};
+pub use registry::{adapter_for, detect_adapter, resolve, Detected};
