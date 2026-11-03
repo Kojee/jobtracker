@@ -121,7 +121,15 @@ pub fn cover_letter_tex_dated(
 \begin{document}
 {\color{SeaGreen}\LARGE ",
     );
-    s.push_str(&latex_escape(name));
+    // An empty name would leave `\\[2pt]` on an empty line ("There's no line here to end").
+    s.push_str(
+        if name.trim().is_empty() {
+            "\\mbox{}".to_string()
+        } else {
+            latex_escape(name)
+        }
+        .as_str(),
+    );
     s.push_str("}\\\\[2pt]\n{\\small ");
     s.push_str(&latex_escape(contact));
     s.push_str("}\n\n\\vspace{1.2em}\n");
