@@ -321,3 +321,53 @@ extension Fixtures {
      "warnings":["1 files referenced by the database are missing"],"duration_ms":1840}
     """
 }
+
+// MARK: - Documents (package 19: document editor)
+
+extension Fixtures {
+    static let documentRevisionSource = """
+    \\documentclass[11pt]{article}
+    \\usepackage[margin=2cm]{geometry}
+    \\begin{document}
+    \\section*{Marco Filippozzi}
+    Software engineer, London.
+    \\section*{Experience}
+    \\textbf{Acme} --- Backend engineer, 2021--2024.
+    \\end{document}
+
+    """
+
+    static let documentCv = DocumentRow(
+        id: 2, kind: "cv", positionId: nil, isBase: true,
+        source: """
+        \\documentclass[11pt]{article}
+        \\usepackage[margin=2cm]{geometry}
+        \\begin{document}
+        \\section*{Marco Filippozzi}
+        Software engineer, London. Agents and developer tools.
+        \\section*{Experience}
+        \\textbf{Acme} --- Senior backend engineer, 2021--2024.
+        \\section*{Projects}
+        Job application tracker (Rust, SwiftUI).
+        \\end{document}
+
+        """,
+        status: "ok", errorsJson: "[]", pageCount: 1, compiledAt: now, pdfPath: nil, updatedAt: now)
+
+    static let documentCvWithErrors = DocumentRow(
+        id: 3, kind: "cv", positionId: 12, isBase: false,
+        source: "\\documentclass{article}\n\\begin{document}\n\\textbff{Marco}\n\\end{documen}\n",
+        status: "error",
+        errorsJson: #"[{"line": 3, "message": "Undefined control sequence."}, {"line": null, "message": "Emergency stop."}]"#,
+        pageCount: 1, compiledAt: now, pdfPath: nil, updatedAt: now)
+
+    static let documentRevisions: [RevisionRow] = [
+        RevisionRow(id: 13, documentId: 2, note: "tailored for Acme", sent: false, pdfPath: nil,
+                    createdAt: "2026-11-02T18:40:00.000000Z", sourceChars: 310),
+        RevisionRow(id: 12, documentId: 2, note: "applied to Initech", sent: true,
+                    pdfPath: "/tmp/jobtracker-preview/documents/2/rev_12.pdf",
+                    createdAt: "2026-10-28T10:05:00.000000Z", sourceChars: 260),
+        RevisionRow(id: 11, documentId: 2, note: "uploaded base.tex", sent: false, pdfPath: nil,
+                    createdAt: "2026-10-01T08:00:00.000000Z", sourceChars: 240),
+    ]
+}

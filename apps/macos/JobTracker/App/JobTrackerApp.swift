@@ -29,8 +29,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !AppEnvironment.isRunningTests else { return }
         Task {
             await client.bootstrap(startServer: AppSettings.launchServerAtStartup)
+            DocumentEditorHost.shared.install(core: client)
             DebugLaunchOptions.scheduleSnapshotIfRequested()
         }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        DocumentEditorHost.shared.shouldTerminate()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

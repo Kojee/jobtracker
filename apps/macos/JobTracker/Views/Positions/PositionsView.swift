@@ -183,7 +183,7 @@ struct PositionsView: View {
     }
 
     private func openDocument(_ doc: DocumentRow) {
-        if let onOpenDocument { onOpenDocument(doc) } else { placeholderDocument = doc }
+        if let onOpenDocument { onOpenDocument(doc) } else { core.openDocumentEditor(doc.id) }
     }
 }
 

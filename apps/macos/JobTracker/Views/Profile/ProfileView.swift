@@ -268,7 +268,7 @@ struct ProfileView: View {
                 error = AppError(kind: .notFound, message: "No base CV yet: upload a .tex CV first.")
                 return
             }
-            if let onOpenDocument { onOpenDocument(document) } else { placeholderDocument = document }
+            if let onOpenDocument { onOpenDocument(document) } else { core.openDocumentEditor(document.id) }
         } catch {
             self.error = AppError(error)
         }
