@@ -324,7 +324,6 @@ fn server_settings_without_starting() {
 
 /// Needs package 13 (`server::Server::start` is still `unimplemented!()` on main).
 #[test]
-#[ignore = "server::Server::start is a stub until package 13 lands"]
 fn server_start_on_port_zero_then_stop() {
     let (_d, core) = open_core();
     core.set_server_port(0).unwrap();
