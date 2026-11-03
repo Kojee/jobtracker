@@ -253,6 +253,27 @@ enum Fixtures {
         source: "\\documentclass{article}\n\\begin{document}\nMarco Filippozzi\n\\end{document}\n",
         status: "ok", errorsJson: "[]", pageCount: 1, compiledAt: now, pdfPath: nil, updatedAt: now)
 
+    /// A structured profile shaped like what `/profile` writes (Profile package).
+    static let structuredProfileJson = """
+    {"name": "Alex Example", "headline": "Backend engineer", "location": "Berlin", "years_experience": 8,
+     "seniority": "senior", "frameworks_tools": ["Django", "Postgres", "Docker"],
+     "languages_programming": {"Python": "expert", "Rust": "intermediate"},
+     "experience": [{"title": "Senior Engineer", "company": "Acme", "start": "2021", "end": "present",
+                     "highlights": ["Built the billing pipeline", "Led a team of 4"]}],
+     "education": [{"degree": "MSc Computer Science", "institution": "TU Berlin", "years": "2014-2016"}],
+     "gaps_or_risks": []}
+    """
+
+    /// The profile with a structured profile and application fields filled in (Profile package).
+    static let filledProfile = ProfileRow(
+        cvFile: profile.cvFile, cvUploadedAt: profile.cvUploadedAt, cvText: profile.cvText,
+        dataJson: structuredProfileJson, preferences: profile.preferences,
+        projects: "## Job tracker (personal, 2026)\n- Rust core, SwiftUI app", filterLocations: profile.filterLocations,
+        filterKeywords: profile.filterKeywords, filterExcludeKeywords: profile.filterExcludeKeywords,
+        filterExcludeLocations: ["Australia"],
+        applicationFieldsJson: #"{"first_name": "Alex", "last_name": "Example", "email": "alex@example.com"}"#,
+        version: profile.version, profileExtractedAt: profile.profileExtractedAt, needsExtraction: true)
+
     static let skills = SkillsSummary(positionsAnalysed: 4, goodFitPositions: 3, goodFitScore: 70, skills: [
         SkillRow(id: 1, name: "Rust", category: "language", aliases: [], level: "proficient", levelSetByUser: true,
                  positions: 3, required: 2, goodFit: 2),
