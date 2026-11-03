@@ -53,6 +53,7 @@ pub struct CompanyRow {
     pub scrape_note: String,
     pub adapter: String,
     pub last_scanned_at: Option<String>,
+    pub last_checked_manually_at: Option<String>,
     pub notes: String,
     pub open_positions: u32,
 }
@@ -122,6 +123,11 @@ pub struct PositionPatch {
     pub status: Option<String>,
     #[uniffi(default = None)]
     pub applied_at: Option<String>,
+    /// `YYYY-MM-DD`, empty string clears. Same rules as `applied_at`.
+    #[uniffi(default = None)]
+    pub interviewed_at: Option<String>,
+    #[uniffi(default = None)]
+    pub rejected_at: Option<String>,
     #[uniffi(default = None)]
     pub next_action: Option<String>,
     #[uniffi(default = None)]
@@ -150,6 +156,11 @@ pub struct PositionFilter {
     pub open_only: bool,
     #[uniffi(default = false)]
     pub prepared_only: bool,
+    /// Drop applied/interviewed/offer positions unless `status` asks for them explicitly.
+    #[uniffi(default = false)]
+    pub hide_applied: bool,
+    #[uniffi(default = false)]
+    pub hide_not_interested: bool,
     #[uniffi(default = None)]
     pub search: Option<String>,
     /// "priority" (default), "score", "first_seen", "company", "title".
@@ -216,6 +227,8 @@ pub struct DocumentRow {
     pub page_count: Option<i32>,
     pub compiled_at: Option<String>,
     pub pdf_path: Option<String>,
+    /// A revision of this document went out with an application.
+    pub sent: bool,
     pub updated_at: String,
 }
 
@@ -362,7 +375,10 @@ impl Core {
     }
 
     fn document_row(&self, doc: types::domain::Document) -> Result<DocumentRow, CoreError> {
-        convert::document_row(self.data_dir(), doc)
+        let sent = model::documents::list_revisions(self.db(), doc.id)?
+            .iter()
+            .any(|r| r.sent);
+        convert::document_row(self.data_dir(), doc, sent)
     }
 
     fn lock_server(&self) -> MutexGuard<'_, Option<server::ServerHandle>> {
@@ -523,16 +539,20 @@ impl Core {
     }
     /// Setting status to `applied` snapshots the position's documents as sent revisions.
     pub fn update_position(&self, id: i64, patch: PositionPatch) -> Result<PositionDetail, CoreError> {
-        let applied_at = match patch.applied_at.as_deref().map(str::trim) {
-            None => None,
-            Some("") => Some(None),
-            Some(s) => Some(Some(model::parse_date(s).ok_or_else(|| {
-                CoreError::Invalid(format!("applied_at: {s:?} is not a YYYY-MM-DD date"))
-            })?)),
+        let date = |name: &str, v: Option<&str>| -> Result<Option<Option<chrono::NaiveDate>>, CoreError> {
+            Ok(match v.map(str::trim) {
+                None => None,
+                Some("") => Some(None),
+                Some(s) => Some(Some(model::parse_date(s).ok_or_else(|| {
+                    CoreError::Invalid(format!("{name}: {s:?} is not a YYYY-MM-DD date"))
+                })?)),
+            })
         };
         let m = model::positions::PositionPatch {
             status: convert::opt_enum("status", patch.status.as_deref(), PositionStatus::parse)?,
-            applied_at,
+            applied_at: date("applied_at", patch.applied_at.as_deref())?,
+            interviewed_at: date("interviewed_at", patch.interviewed_at.as_deref())?,
+            rejected_at: date("rejected_at", patch.rejected_at.as_deref())?,
             next_action: patch.next_action,
             contact: patch.contact,
             notes: patch.notes,
@@ -815,6 +835,8 @@ fn model_filter(f: &PositionFilter) -> Result<model::positions::PositionFilter, 
         company_id: f.company_id,
         open_only: f.open_only,
         prepared_only: f.prepared_only,
+        hide_applied: f.hide_applied,
+        hide_not_interested: f.hide_not_interested,
         search: f.search.clone().filter(|s| !s.trim().is_empty()),
         sort,
         limit: convert::opt_usize(f.limit),

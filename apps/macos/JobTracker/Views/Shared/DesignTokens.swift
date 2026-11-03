@@ -101,6 +101,7 @@ struct StatusStyle: Equatable, Sendable {
         case "ok": StatusStyle(label: "OK", tone: .positive)
         case "untested": StatusStyle(label: "Untested", tone: .info)
         case "unscrapable": StatusStyle(label: "Unscrapable", tone: .negative)
+        case "paused": StatusStyle(label: "Paused", tone: .attention)
         default: StatusStyle(label: humanize(status), tone: .muted)
         }
     }

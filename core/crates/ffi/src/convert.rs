@@ -38,6 +38,7 @@ pub fn company_row(item: model::companies::CompanyItem) -> CompanyRow {
         scrape_note: c.scrape_note,
         adapter: c.adapter,
         last_scanned_at: c.last_scanned_at.map(fmt_dt),
+        last_checked_manually_at: c.last_checked_manually_at.map(fmt_dt),
         notes: c.notes,
         open_positions: item.open_positions,
     }
@@ -114,7 +115,7 @@ pub fn answer_row(a: types::domain::Answer) -> AnswerRow {
 }
 
 /// `pdf_path` only when the compiled PDF exists on disk.
-pub fn document_row(data_dir: &Path, d: Document) -> Result<DocumentRow, CoreError> {
+pub fn document_row(data_dir: &Path, d: Document, sent: bool) -> Result<DocumentRow, CoreError> {
     let pdf = docs::pdf_path(data_dir, d.id);
     Ok(DocumentRow {
         id: d.id,
@@ -127,6 +128,7 @@ pub fn document_row(data_dir: &Path, d: Document) -> Result<DocumentRow, CoreErr
         page_count: d.page_count,
         compiled_at: d.compiled_at.map(fmt_dt),
         pdf_path: pdf.is_file().then(|| pdf.to_string_lossy().into_owned()),
+        sent,
         updated_at: fmt_dt(d.updated_at),
     })
 }

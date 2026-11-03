@@ -24,6 +24,7 @@ uniffi = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+chrono = { workspace = true }
 # The Django importer and server settings live in the CLI crate's library target (cli never depends on ffi).
 jobtracker-cli = { path = "../cli" }
 # `upload_cv` text extraction: PDF text (same version and features as `docs`) and .docx archives.

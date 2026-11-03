@@ -49,7 +49,7 @@ final class PreviewCore: CoreProviding {
     func createCompany(name: String, careersUrl: String, website: String) async throws -> CompanyRow {
         let row = CompanyRow(id: (companies.map(\.id).max() ?? 0) + 1, name: name, careersUrl: careersUrl,
                              website: website, scrapeStatus: "untested", scrapeNote: "", adapter: "",
-                             lastScannedAt: nil, notes: "", openPositions: 0)
+                             lastScannedAt: nil, lastCheckedManuallyAt: nil, notes: "", openPositions: 0)
         companies.append(row)
         return row
     }
@@ -192,14 +192,14 @@ enum Fixtures {
     static let companies: [CompanyRow] = [
         CompanyRow(id: 1, name: "Anthropic", careersUrl: "https://job-boards.greenhouse.io/anthropic",
                    website: "https://www.anthropic.com", scrapeStatus: "ok", scrapeNote: "", adapter: "greenhouse",
-                   lastScannedAt: "2026-11-03T07:02:11.120044Z", notes: "", openPositions: 2),
+                   lastScannedAt: "2026-11-03T07:02:11.120044Z", lastCheckedManuallyAt: nil, notes: "", openPositions: 2),
         CompanyRow(id: 2, name: "Mistral AI", careersUrl: "https://jobs.lever.co/mistral",
                    website: "https://mistral.ai", scrapeStatus: "ok", scrapeNote: "", adapter: "lever",
-                   lastScannedAt: "2026-11-03T07:02:40.553201Z", notes: "", openPositions: 1),
+                   lastScannedAt: "2026-11-03T07:02:40.553201Z", lastCheckedManuallyAt: nil, notes: "", openPositions: 1),
         CompanyRow(id: 3, name: "Ecosia", careersUrl: "https://jobs.ecosia.org",
                    website: "https://www.ecosia.org", scrapeStatus: "unscrapable",
                    scrapeNote: "Cloudflare challenge", adapter: "", lastScannedAt: nil,
-                   notes: "Check manually on Mondays", openPositions: 0),
+                   lastCheckedManuallyAt: nil, notes: "Check manually on Mondays", openPositions: 0),
     ]
 
     static let positions: [PositionRow] = [
@@ -255,7 +255,7 @@ enum Fixtures {
     static let baseCv = DocumentRow(
         id: 1, kind: "cv", positionId: nil, isBase: true,
         source: "\\documentclass{article}\n\\begin{document}\nMarco Filippozzi\n\\end{document}\n",
-        status: "ok", errorsJson: "[]", pageCount: 1, compiledAt: now, pdfPath: nil, updatedAt: now)
+        status: "ok", errorsJson: "[]", pageCount: 1, compiledAt: now, pdfPath: nil, sent: false, updatedAt: now)
 
     /// A structured profile shaped like what `/profile` writes (Profile package).
     static let structuredProfileJson = """
@@ -382,14 +382,14 @@ extension Fixtures {
         \\end{document}
 
         """,
-        status: "ok", errorsJson: "[]", pageCount: 1, compiledAt: now, pdfPath: nil, updatedAt: now)
+        status: "ok", errorsJson: "[]", pageCount: 1, compiledAt: now, pdfPath: nil, sent: false, updatedAt: now)
 
     static let documentCvWithErrors = DocumentRow(
         id: 3, kind: "cv", positionId: 12, isBase: false,
         source: "\\documentclass{article}\n\\begin{document}\n\\textbff{Marco}\n\\end{documen}\n",
         status: "error",
         errorsJson: #"[{"line": 3, "message": "Undefined control sequence."}, {"line": null, "message": "Emergency stop."}]"#,
-        pageCount: 1, compiledAt: now, pdfPath: nil, updatedAt: now)
+        pageCount: 1, compiledAt: now, pdfPath: nil, sent: false, updatedAt: now)
 
     static let documentRevisions: [RevisionRow] = [
         RevisionRow(id: 13, documentId: 2, note: "tailored for Acme", sent: false, pdfPath: nil,
