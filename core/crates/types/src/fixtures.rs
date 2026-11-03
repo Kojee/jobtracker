@@ -102,6 +102,21 @@ impl FixtureClient {
             });
         };
         let e = entries[idx].take().unwrap();
+        // The real client retries 429/503 internally: skip a recorded retry status when a later entry for the
+        // same request exists, so adapters see what they would see live.
+        if matches!(e.status, 429 | 503) {
+            let again = entries.iter().any(|x| {
+                x.as_ref().is_some_and(|x| {
+                    x.method.eq_ignore_ascii_case(method)
+                        && x.url == url
+                        && (payload.is_none() || x.payload.as_ref() == payload)
+                })
+            });
+            if again {
+                drop(entries);
+                return self.serve(method, url, payload);
+            }
+        }
         drop(entries);
         let body = std::fs::read_to_string(self.dir.join(&e.body))?;
         if !(200..300).contains(&e.status) {

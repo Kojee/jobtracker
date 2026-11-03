@@ -31,6 +31,7 @@ pub struct Job {
 /// `jobs: Some(..)` means the page was parsed (ATS adapters). `None` means a generic page: `html` and `text`
 /// are saved as a snapshot for the agent to read.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct FetchResult {
     /// Adapter name as stored on `Company.adapter` and `Snapshot.adapter`.
     pub adapter: String,
