@@ -37,8 +37,10 @@ types ──► model ──► docs ──► mcp ──► server ──► ff
    or the database. `unimplemented!()` stubs in your crate must all be gone when you finish.
 6. **Sync code.** Adapters, scrape, model and docs are synchronous. Only `server` is async (axum); it wraps core
    calls in `spawn_blocking`.
-7. **Dates**: `chrono::DateTime<Utc>` in Rust, RFC 3339 text in SQLite, `NaiveDate` as `YYYY-MM-DD`. Enum columns
-   store the strings in `types::domain` (the Django values).
+7. **Dates**: `chrono::DateTime<Utc>` in Rust; in SQLite, RFC 3339 with microseconds and a literal `Z`
+   (`to_rfc3339_opts(SecondsFormat::Micros, true)` → `2025-10-01T12:34:56.920667Z`), never rusqlite's default
+   `ToSql` for `DateTime<Utc>`. Fixed width keeps text order equal to time order. `NaiveDate` as `YYYY-MM-DD`.
+   Enum columns store the strings in `types::domain` (the Django values).
 8. **JSON shapes** returned by tools must match `types::mcp` exactly; those structs are what the skills read.
 9. **Format and lint**: `cargo fmt` and `cargo clippy -p <crate> --all-targets -- -D warnings` clean.
 10. **Report** at the end: files changed, how to run your tests, new dependencies, contract problems found,
