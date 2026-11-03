@@ -22,7 +22,13 @@ Fable merges each wave, runs the integration checks, and fixes the contract laye
 - Open: Deel (Klarna, Domyn) 403s by TLS fingerprint (see Risks); `plugin/skills` not yet exercised through the
   installed plugin in an interactive session; `check-fixtures` reports 6 expected mismatches where the full
   pipeline takes a different path than the Python recording (documented in the CLI report).
-- Next: wave 3 (macOS app). Package 15 (app shell) first.
+- Wave 3 packages 15 to 21 merged: the macOS app (SwiftUI, XcodeGen project, Rust core via UniFFI XCFramework)
+  with all eight sections and the CodeMirror/PDFKit document editor; 90+ app tests. Launched on the imported
+  production data and every screen inspected. Still open from the view packages: `ApplicationRow` has no
+  document flags, Positions has no column-header sorting, the editor window is not restored on relaunch, the
+  Deel 403, and `PreviewCore` is thin for documents/revisions.
+- Next: package 22 (macOS packaging: Developer ID signing, notarization, Sparkle, Tectonic sidecar with
+  pre-filled cache, first-run import). Needs Marco's Developer ID and an update feed URL.
 
 ## Decisions
 
