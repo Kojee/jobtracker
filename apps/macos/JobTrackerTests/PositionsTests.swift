@@ -106,7 +106,7 @@ final class PositionsTests: XCTestCase {
     func testDocumentsSortCvFirst() {
         func doc(_ id: Int64, _ kind: String) -> DocumentRow {
             DocumentRow(id: id, kind: kind, positionId: 1, isBase: false, source: "", status: "never", errorsJson: "[]",
-                        pageCount: nil, compiledAt: nil, pdfPath: nil, updatedAt: Fixtures.now)
+                        pageCount: nil, compiledAt: nil, pdfPath: nil, sent: false, updatedAt: Fixtures.now)
         }
         let sorted = PositionFormatting.sortedDocuments([doc(5, "cover_letter"), doc(9, "cv")])
         XCTAssertEqual(sorted.map(\.kind), ["cv", "cover_letter"])
