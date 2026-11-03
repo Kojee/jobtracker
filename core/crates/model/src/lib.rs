@@ -9,10 +9,26 @@
 //! - Date-times are stored as RFC 3339 UTC text, dates as `YYYY-MM-DD`.
 
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use rusqlite::Connection;
 use types::{Error, Result};
+
+pub mod answers;
+pub mod captures;
+pub mod comments;
+pub mod companies;
+pub mod documents;
+pub mod positions;
+pub mod profile;
+pub mod scans;
+pub mod services;
+pub mod settings;
+pub mod skills;
+pub mod sql;
+pub mod time;
+
+pub use sql::{fmt_date, fmt_dt, parse_date, parse_dt};
 
 pub const MIGRATIONS: &[(&str, &str)] = &[("0001_initial", include_str!("../migrations/0001_initial.sql"))];
 
@@ -42,7 +58,7 @@ impl Db {
     }
 
     fn migrate(&self) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn();
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS schema_migration (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL);",
         )
@@ -68,8 +84,15 @@ impl Db {
 
     /// Run a closure with the connection. Queries in this crate are built on this.
     pub fn with<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn();
         f(&conn).map_err(storage)
+    }
+
+    /// The locked connection. A panic in another thread while holding the lock does not leave SQLite in a bad
+    /// state (every multi-statement write runs in a transaction), so a poisoned lock is recovered.
+    /// Never call another `Db` method while holding the guard: the mutex is not reentrant.
+    pub(crate) fn conn(&self) -> MutexGuard<'_, Connection> {
+        self.conn.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
