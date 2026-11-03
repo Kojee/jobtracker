@@ -16,6 +16,7 @@ serde_json = { workspace = true }
 chrono = { workspace = true }
 regex = { workspace = true }
 url = { workspace = true }
+scraper = { workspace = true }
 
 [dev-dependencies]
 types = { workspace = true, features = ["test-support"] }

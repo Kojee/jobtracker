@@ -1178,6 +1178,7 @@ dependencies = [
  "jobtracker-scrape",
  "jobtracker-types",
  "regex",
+ "scraper",
  "serde_json",
  "url",
 ]
