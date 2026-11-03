@@ -9,6 +9,21 @@ Execution model: Fable orchestrates, Opus 5.5 subagents implement. Work is cut i
 files and build against contracts fixed up front, so a whole wave can run at once in separate git worktrees.
 Fable merges each wave, runs the integration checks, and fixes the contract layer before the next wave starts.
 
+## Status (2026-11-03)
+
+- Wave 0, 1 and 2 are merged into `main`: 210 tests, clippy clean. Nine wave 1 and five wave 2 packages ran as
+  parallel Opus agents in worktrees; every report's contract gaps were folded back into `types`.
+- Verified end to end on the imported production data: `jobtracker serve` → 23 MCP tools and 6 prompts over
+  streamable HTTP with bearer auth; a headless Claude Code session (`claude -p --mcp-config`) called `status`
+  and `find_positions` correctly; extension routes (`autofill`, `positions/ready`, document PDF) answer as the
+  Django app did.
+- Decisions taken on the way: rusqlite (sync) instead of sqlx; Tectonic CLI sidecar with pre-filled cache instead
+  of the crate; HTTP client is rustls + HTTP/1.1; C# namespace `JobTrackerCore`.
+- Open: Deel (Klarna, Domyn) 403s by TLS fingerprint (see Risks); `plugin/skills` not yet exercised through the
+  installed plugin in an interactive session; `check-fixtures` reports 6 expected mismatches where the full
+  pipeline takes a different path than the Python recording (documented in the CLI report).
+- Next: wave 3 (macOS app). Package 15 (app shell) first.
+
 ## Decisions
 
 | Area | Decision | Why |
