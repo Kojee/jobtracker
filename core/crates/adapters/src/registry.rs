@@ -252,6 +252,13 @@ pub fn config_value<'a>(cfg: &'a AdapterConfig, key: &str) -> Option<&'a Value> 
     cfg.0.get(key)
 }
 
+/// Detect the adapter for a careers URL and return it with its config bound, ready for
+/// `scrape::fetch_company_listing`'s callback. `None` for generic (`html`) pages.
+pub fn resolve(url: &str) -> Option<Box<dyn Adapter>> {
+    let d = detect_adapter(url);
+    adapter_for(&d.adapter).map(|a| scrape::ConfiguredAdapter::boxed(a, d.config))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -334,11 +341,4 @@ mod tests {
         }
         assert!(adapter_for("html").is_none());
     }
-}
-
-/// Detect the adapter for a careers URL and return it with its config bound, ready for
-/// `scrape::fetch_company_listing`'s callback. `None` for generic (`html`) pages.
-pub fn resolve(url: &str) -> Option<Box<dyn Adapter>> {
-    let d = detect_adapter(url);
-    adapter_for(&d.adapter).map(|a| scrape::ConfiguredAdapter::boxed(a, d.config))
 }

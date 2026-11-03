@@ -133,7 +133,7 @@ fn main() -> anyhow::Result<()> {
             eprintln!("adapter: {} {:?}", detected.adapter, detected.config);
             let http = scrape::ReqwestClient::new()?;
             let ctx = types::scrape::FetchContext::default();
-            let res = scrape::fetch_company_listing(&http, &url, &ctx, &|name| adapters::adapter_for(name))?;
+            let res = scrape::fetch_company_listing(&http, &url, &ctx, &adapters::resolve)?;
             println!("{}", serde_json::to_string_pretty(&res)?);
         }
         _ => anyhow::bail!("not implemented yet (package 14)"),
