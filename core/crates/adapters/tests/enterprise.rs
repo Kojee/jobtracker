@@ -7,44 +7,28 @@ use adapters::eightfold_pcsx::EightfoldPcsx;
 use serde_json::Value;
 use types::filters::ScanFilters;
 use types::fixtures::{fixture_dirs, FixtureClient};
-use types::http::{HttpClient, HttpResponse, RETRIES};
+use types::http::{HttpClient, HttpResponse};
 use types::scrape::{Adapter, AdapterConfig, FetchContext, FetchResult};
 use types::{Error, Result};
 
-/// The real client (`scrape::ReqwestClient`) retries 429/503 up to `RETRIES` times; `FixtureClient` serves
-/// each recorded 429 as an error, so tests put the same retry loop in front of it.
+/// `FixtureClient` collapses recorded 429/503 retries itself, like the real client does.
 struct Retrying<'a>(&'a FixtureClient);
-
-impl Retrying<'_> {
-    fn retry(&self, f: impl Fn() -> Result<HttpResponse>) -> Result<HttpResponse> {
-        let mut attempt = 0;
-        loop {
-            match f() {
-                Err(Error::Http {
-                    status: Some(429 | 503),
-                    ..
-                }) if attempt < RETRIES => attempt += 1,
-                other => return other,
-            }
-        }
-    }
-}
 
 impl HttpClient for Retrying<'_> {
     fn get(&self, url: &str) -> Result<HttpResponse> {
-        self.retry(|| self.0.get(url))
+        self.0.get(url)
     }
     fn get_with_headers(&self, url: &str, headers: &[(&str, &str)]) -> Result<HttpResponse> {
-        self.retry(|| self.0.get_with_headers(url, headers))
+        self.0.get_with_headers(url, headers)
     }
     fn post_json(&self, url: &str, payload: &Value) -> Result<HttpResponse> {
-        self.retry(|| self.0.post_json(url, payload))
+        self.0.post_json(url, payload)
     }
     fn post_json_with_headers(&self, url: &str, payload: &Value, headers: &[(&str, &str)]) -> Result<HttpResponse> {
-        self.retry(|| self.0.post_json_with_headers(url, payload, headers))
+        self.0.post_json_with_headers(url, payload, headers)
     }
     fn post_form(&self, url: &str, fields: &[(&str, &str)], headers: &[(&str, &str)]) -> Result<HttpResponse> {
-        self.retry(|| self.0.post_form(url, fields, headers))
+        self.0.post_form(url, fields, headers)
     }
 }
 
