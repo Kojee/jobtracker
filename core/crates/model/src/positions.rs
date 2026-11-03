@@ -57,10 +57,10 @@ pub(crate) fn from_row(r: &Row) -> rusqlite::Result<Position> {
 }
 
 /// `Position::priority_at` in SQL, `?1` being "now" as RFC 3339 text: match score plus the freshness bonus for
-/// the whole days since `posted_at` (else `first_seen_at`).
+/// the exact age (fractional days) since `posted_at` (else `first_seen_at`), like Django's
+/// `freshness >= now - timedelta(days=n)`.
 pub(crate) fn priority_sql() -> String {
-    let age = "((CAST(strftime('%s', ?1) AS INTEGER) \
-               - CAST(strftime('%s', COALESCE(p.posted_at, p.first_seen_at)) AS INTEGER)) / 86400)";
+    let age = "(julianday(?1) - julianday(COALESCE(p.posted_at, p.first_seen_at)))";
     let whens: String = FRESHNESS_BONUS
         .iter()
         .map(|(days, points)| format!(" WHEN {age} <= {days} THEN {points}"))

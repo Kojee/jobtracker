@@ -187,11 +187,11 @@ pub struct Profile {
 impl Profile {
     /// Mirrors `Profile.needs_extraction` in Django: a CV was uploaded after the last extraction.
     pub fn needs_extraction(&self) -> bool {
-        match (self.cv_uploaded_at, self.profile_extracted_at) {
-            (Some(_), None) => true,
-            (Some(up), Some(ex)) => up > ex,
-            _ => false,
-        }
+        !self.cv_text.is_empty()
+            && match self.profile_extracted_at {
+                None => true,
+                Some(ex) => self.cv_uploaded_at.is_some_and(|up| up > ex),
+            }
     }
 }
 
@@ -327,10 +327,11 @@ impl Position {
     }
 
     pub fn priority_at(&self, now: DateTime<Utc>) -> i32 {
-        let age_days = (now - self.freshness()).num_days();
+        // Exact comparison like Django's `freshness >= now - timedelta(days=n)`: a 3.9-day-old posting is not "3 days".
+        let age = now - self.freshness();
         let bonus = FRESHNESS_BONUS
             .iter()
-            .find(|(max_days, _)| age_days <= *max_days)
+            .find(|(max_days, _)| age <= chrono::Duration::days(*max_days))
             .map(|(_, points)| *points)
             .unwrap_or(STALE_PENALTY);
         self.match_score.unwrap_or(0) + bonus
