@@ -3,5 +3,6 @@ module_name = "JobTrackerCore"
 cdylib_name = "jobtracker_ffi"
 
 [bindings.csharp]
-namespace = "JobTracker.Core"
+namespace = "JobTrackerCore"
+access_modifier = "public"
 cdylib_name = "jobtracker_ffi"

@@ -110,28 +110,46 @@ pub struct PositionSkillRow {
 /// Fields the UI may change on a position. `None` leaves a field untouched.
 #[derive(Debug, Clone, Default, uniffi::Record)]
 pub struct PositionPatch {
+    #[uniffi(default = None)]
     pub status: Option<String>,
+    #[uniffi(default = None)]
     pub applied_at: Option<String>,
+    #[uniffi(default = None)]
     pub next_action: Option<String>,
+    #[uniffi(default = None)]
     pub contact: Option<String>,
+    #[uniffi(default = None)]
     pub notes: Option<String>,
+    #[uniffi(default = None)]
     pub title: Option<String>,
+    #[uniffi(default = None)]
     pub url: Option<String>,
+    #[uniffi(default = None)]
     pub location: Option<String>,
+    #[uniffi(default = None)]
     pub salary: Option<String>,
+    #[uniffi(default = None)]
     pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, uniffi::Record)]
 pub struct PositionFilter {
+    #[uniffi(default = None)]
     pub status: Option<String>,
+    #[uniffi(default = None)]
     pub company_id: Option<i64>,
+    #[uniffi(default = false)]
     pub open_only: bool,
+    #[uniffi(default = false)]
     pub prepared_only: bool,
+    #[uniffi(default = None)]
     pub search: Option<String>,
     /// "priority" (default), "score", "first_seen", "company", "title".
+    #[uniffi(default = None)]
     pub sort: Option<String>,
+    #[uniffi(default = None)]
     pub limit: Option<u32>,
+    #[uniffi(default = None)]
     pub offset: Option<u32>,
 }
 
@@ -155,12 +173,19 @@ pub struct ProfileRow {
 
 #[derive(Debug, Clone, Default, uniffi::Record)]
 pub struct ProfilePatch {
+    #[uniffi(default = None)]
     pub preferences: Option<String>,
+    #[uniffi(default = None)]
     pub projects: Option<String>,
+    #[uniffi(default = None)]
     pub filter_locations: Option<Vec<String>>,
+    #[uniffi(default = None)]
     pub filter_keywords: Option<Vec<String>>,
+    #[uniffi(default = None)]
     pub filter_exclude_keywords: Option<Vec<String>>,
+    #[uniffi(default = None)]
     pub filter_exclude_locations: Option<Vec<String>>,
+    #[uniffi(default = None)]
     pub application_fields_json: Option<String>,
 }
 
