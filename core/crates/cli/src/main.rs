@@ -2,9 +2,14 @@
 //! Every subcommand prints JSON on stdout (the same structs the MCP tools return) and logs on stderr, so
 //! the old skills' `2>/dev/null` habit keeps working during the transition.
 
-use clap::{Parser, Subcommand};
+use std::io::Read;
+use std::path::Path;
 
-mod import_django;
+use clap::{Parser, Subcommand};
+use jobtracker_cli::{import_django, server_settings};
+use serde_json::{json, Value};
+
+mod fixtures;
 
 #[derive(Parser)]
 #[command(name = "jobtracker", version, about = "Job tracker core, headless")]
@@ -39,7 +44,14 @@ enum Cmd {
         url: String,
     },
     /// Run every adapter against its recorded fixtures and report mismatches.
-    CheckFixtures,
+    CheckFixtures {
+        /// Fixtures folder (default: the repo's `core/fixtures`).
+        #[arg(long)]
+        root: Option<std::path::PathBuf>,
+        /// Only these adapters (folder names under the root).
+        #[arg(long)]
+        adapter: Vec<String>,
+    },
     /// Export / apply steps of the skills (same JSON as the MCP tools). Input JSON on stdin for apply-*.
     ExportMatches {
         #[arg(long)]
@@ -118,25 +130,151 @@ fn default_data_dir() -> std::path::PathBuf {
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+    if let Cmd::CheckFixtures { root, adapter } = &cli.cmd {
+        let root = root.clone().unwrap_or_else(types::fixtures::fixtures_root);
+        let report = fixtures::check(&root, adapter)?;
+        println!("{}", serde_json::to_string_pretty(&report.json)?);
+        if report.failed > 0 {
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     let data_dir = cli.data_dir.unwrap_or_else(default_data_dir);
     std::fs::create_dir_all(&data_dir)?;
     let db = model::Db::open(data_dir.join("jobtracker.sqlite3"))?;
     let core = mcp::Core::new(db, data_dir.clone());
 
-    match cli.cmd {
-        Cmd::ImportDjango { path, replace } => {
-            let report = import_django::run(&core, &path, replace)?;
-            println!("{}", serde_json::to_string_pretty(&report)?);
-        }
+    let out: Value = match cli.cmd {
+        Cmd::ImportDjango { path, replace } => import_django::run(&core, &path, replace)?,
         Cmd::Fetch { url } => {
             let detected = adapters::detect_adapter(&url);
             eprintln!("adapter: {} {:?}", detected.adapter, detected.config);
             let http = scrape::ReqwestClient::new()?;
             let ctx = types::scrape::FetchContext::default();
             let res = scrape::fetch_company_listing(&http, &url, &ctx, &adapters::resolve)?;
-            println!("{}", serde_json::to_string_pretty(&res)?);
+            serde_json::to_value(res)?
         }
-        _ => anyhow::bail!("not implemented yet (package 14)"),
-    }
+        // Handled above, before the data dir is opened.
+        Cmd::CheckFixtures { .. } => anyhow::bail!("check-fixtures is handled before opening the data dir"),
+        Cmd::Status => status(&core)?,
+        Cmd::Scan {
+            company,
+            include_unscrapable,
+        } => tool(
+            &core,
+            "scan_companies",
+            json!({"company_ids": company, "include_unscrapable": include_unscrapable}),
+        )?,
+        Cmd::Details { limit, refetch_thin } => tool(
+            &core,
+            "fetch_details",
+            json!({"limit": limit, "refetch_thin": refetch_thin}),
+        )?,
+        Cmd::ExportMatches { all, position, limit } => tool(
+            &core,
+            "export_matches",
+            json!({"all": all, "position_ids": position, "limit": limit}),
+        )?,
+        Cmd::ApplyMatches => tool(&core, "apply_matches", wrap_list(read_stdin_json()?, "matches"))?,
+        Cmd::ExportSkills { all, position, limit } => tool(
+            &core,
+            "export_skills",
+            json!({"all": all, "position_ids": position, "limit": limit}),
+        )?,
+        Cmd::ApplySkills => tool(&core, "apply_skills", read_stdin_json()?)?,
+        Cmd::ExportProfile => tool(&core, "export_profile", json!({}))?,
+        Cmd::ApplyProfile => tool(&core, "apply_profile", wrap_profile(read_stdin_json()?))?,
+        Cmd::ExportTailor { position } => tool(&core, "export_tailor", json!({"position_id": position}))?,
+        Cmd::ApplyTailor { position, tex, note } => {
+            let tex = read_file(&tex)?;
+            tool(
+                &core,
+                "apply_tailor",
+                json!({"position_id": position, "tex": tex, "note": note}),
+            )?
+        }
+        Cmd::ExportPrep {
+            limit,
+            min_score,
+            position,
+        } => tool(
+            &core,
+            "export_prep",
+            json!({"limit": limit, "min_score": min_score, "position_ids": position}),
+        )?,
+        Cmd::ApplyPrep { position } => {
+            let mut input = read_stdin_json()?;
+            let Value::Object(map) = &mut input else {
+                anyhow::bail!("apply-prep expects a JSON object on stdin ({{cv_tex, cover_letter, answers, note}})");
+            };
+            map.insert("position_id".into(), json!(position));
+            tool(&core, "apply_prep", input)?
+        }
+        Cmd::Serve { port } => serve(core, port)?,
+    };
+    println!("{}", serde_json::to_string_pretty(&out)?);
     Ok(())
+}
+
+fn tool(core: &mcp::Core, name: &str, input: Value) -> anyhow::Result<Value> {
+    eprintln!("tool {name}");
+    Ok(mcp::call_tool(core, name, input)?)
+}
+
+/// The `status` tool; falls back to `model::services::stats` while the tool is not registered yet.
+fn status(core: &mcp::Core) -> anyhow::Result<Value> {
+    match mcp::call_tool(core, "status", json!({})) {
+        Err(types::Error::NotFound(m)) if m == "tool status" => {
+            eprintln!("status tool not registered yet, using model::services::stats");
+            Ok(serde_json::to_value(model::services::stats(&core.db)?)?)
+        }
+        other => Ok(other?),
+    }
+}
+
+fn read_file(path: &Path) -> anyhow::Result<String> {
+    std::fs::read_to_string(path).map_err(|e| anyhow::anyhow!("reading {}: {e}", path.display()))
+}
+
+fn read_stdin_json() -> anyhow::Result<Value> {
+    let mut raw = String::new();
+    std::io::stdin().read_to_string(&mut raw)?;
+    if raw.trim().is_empty() {
+        anyhow::bail!("expected JSON on stdin");
+    }
+    serde_json::from_str(&raw).map_err(|e| anyhow::anyhow!("stdin is not valid JSON: {e}"))
+}
+
+/// A bare array becomes `{key: [...]}`; an object is passed through.
+fn wrap_list(input: Value, key: &str) -> Value {
+    match input {
+        Value::Array(_) => json!({ key: input }),
+        other => other,
+    }
+}
+
+/// The profile object itself, or `{"profile": {...}}` (the tool input) as is.
+fn wrap_profile(input: Value) -> Value {
+    match &input {
+        Value::Object(m) if m.len() == 1 && m.contains_key("profile") => input,
+        _ => json!({ "profile": input }),
+    }
+}
+
+fn serve(core: mcp::Core, port: Option<u16>) -> anyhow::Result<Value> {
+    let port = match port {
+        Some(p) => p,
+        None => server_settings::port(&core.db)?,
+    };
+    let token = server_settings::token(&core.db)?;
+    let handle = server::Server::start(core, port, token.clone())?;
+    let base = server_settings::base_url(handle.addr.port());
+    let info = json!({"url": base, "mcp_url": format!("{base}/mcp"), "token": token});
+    println!("{}", serde_json::to_string_pretty(&info)?);
+    eprintln!("serving on {base} (Ctrl-C to stop)");
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    rt.block_on(tokio::signal::ctrl_c())?;
+    eprintln!("stopping");
+    server::Server::stop(handle);
+    Ok(json!({"stopped": true}))
 }
