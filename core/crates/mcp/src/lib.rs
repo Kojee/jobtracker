@@ -37,6 +37,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "apply_matches",
     "export_skills",
     "apply_skills",
+    "list_skills",
     "export_profile",
     "apply_profile",
     "find_positions",

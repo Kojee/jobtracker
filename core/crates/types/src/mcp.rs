@@ -5,7 +5,7 @@
 //! Tool names, in the order the prompts use them:
 //! scan:  scan_companies, get_snapshot_text, apply_scan, update_company, list_captures, get_capture_text,
 //!        apply_capture, skip_capture, fetch_details, status
-//! match: export_matches, apply_matches, export_skills, apply_skills, export_profile, apply_profile
+//! match: export_matches, apply_matches, export_skills, apply_skills, list_skills, export_profile, apply_profile
 //! docs:  find_positions, export_tailor, apply_tailor, compile_latex, export_prep, apply_prep
 
 use chrono::{DateTime, Utc};
@@ -433,6 +433,38 @@ pub struct ApplySkillsOutput {
     pub skills_updated: usize,
 }
 
+/// `list_skills`: the Skills page numbers. Same shape as `GET /api/skills/` in the Django app.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ListSkillsInput {
+    /// Count closed positions too. Default false.
+    #[serde(default)]
+    pub include_closed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SkillStats {
+    pub id: Id,
+    pub name: String,
+    pub category: String,
+    pub aliases: Vec<String>,
+    pub level: String,
+    pub level_set_by_user: bool,
+    /// Open positions asking for it.
+    pub positions: u32,
+    /// Of which required (not nice-to-have).
+    pub required: u32,
+    /// Of which with match score >= GOOD_FIT_SCORE.
+    pub good_fit: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ListSkillsOutput {
+    pub positions_analysed: u32,
+    pub good_fit_positions: u32,
+    pub good_fit_score: i32,
+    pub skills: Vec<SkillStats>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportProfileOutput {
     pub cv_file: String,
@@ -588,6 +620,10 @@ pub struct ExportPrepInput {
     /// These positions, even if already prepared.
     #[serde(default)]
     pub position_ids: Vec<Id>,
+    /// Include each position's tailor bundle (base/current CV, context). Default false: the batch rows only.
+    /// Subagents fetch their own bundle with `export_tailor`, so the orchestrating agent rarely needs them.
+    #[serde(default)]
+    pub include_bundles: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -602,7 +638,9 @@ pub struct PrepPosition {
     pub already_prepared: bool,
     /// A CV already went out with an application: skip the CV for this one.
     pub cv_sent: bool,
-    pub bundle: TailorBundle,
+    /// Present only when `include_bundles` was set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle: Option<TailorBundle>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

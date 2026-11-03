@@ -9,6 +9,8 @@
 //!   `GET  /api/autofill/?url=|position=`  -> {position, fields, answers, documents}
 //!   `GET  /api/documents/<id>/pdf/`       -> application/pdf
 //!   `GET  /api/positions/by-url/?url=`    -> PositionSummary | 404
+//!   `GET  /api/positions/ready/`          -> [{id, company_name, title}] prepared positions still new/looking (popup picker)
+//!   `PATCH /api/positions/<id>/`          {status: "applied"} -> PositionSummary ("Mark as applied" in the popup)
 //!   `POST /mcp` and `GET /mcp`            streamable HTTP MCP transport (mounted from `mcp::router`)
 //! - `Server::start` returns a handle; `stop` shuts down gracefully. The UIs call these through the FFI.
 
