@@ -20,8 +20,9 @@ Call `export_prep` with `{"limit": 8}` (add `"min_score": N` if the user gave on
 `{"position_ids": [123, 456]}` for explicit positions (prepared even if they were already).
 Picks open positions with status new/looking, not prepared yet, score >= min, ranked by priority (match score plus
 a bonus for fresh postings). It returns:
-- `positions`: one row per position (id, company, title, score, priority, posted, `already_prepared`, `cv_sent`)
-  with its `bundle`: `context`, `base_tex`, `current_tex`, exactly as `/tailor`'s `export_tailor` returns them.
+- `positions`: one row per position (id, company, title, score, priority, posted, `already_prepared`, `cv_sent`).
+  No bundles by default: each position's `context`, `base_tex` and `current_tex` come from `export_tailor`
+  `{"position_id": <id>}` when that position is prepared.
 - `saved_answers`: the user's own wording for common form questions.
 - `cover_letter_examples`: earlier letters, sent ones first; the user's voice.
 
@@ -32,18 +33,19 @@ If a row has `cv_sent: true`, that CV already went out with an application: skip
 
 Prepare the positions one at a time, in priority order: for each one follow the 'Per-position instructions' below
 from start to finish, ending with its `apply_prep` call, before moving to the next. Keep only the short note and
-the `apply_prep` result of a finished position in mind; the next position's bundle is all you need for it.
-If the batch is large and the context gets long, call `export_prep` with `{"position_ids": [<id>]}` to fetch one
-position's bundle (with the saved answers and examples) right before working on it.
+the `apply_prep` result of a finished position in mind; the next position's bundle (fetched with
+`export_tailor` right before working on it) is all you need for it.
 
 If your client can run parallel sub-agents that have access to the `jobtracker` tools, you may instead hand each
 position to its own sub-agent with these instructions and the position id; each sub-agent fetches its bundle with
-`export_prep` `{"position_ids": [<id>]}` and calls `apply_prep` itself.
+`export_tailor` `{"position_id": <id>}`, the saved answers and examples with `export_prep`
+`{"position_ids": [<id>]}`, and calls `apply_prep` itself.
 
 ### Per-position instructions
 
-Read the position's `bundle` (`context`, `base_tex`, `current_tex`) and the `saved_answers` and
-`cover_letter_examples`. Produce:
+Call `export_tailor` with `{"position_id": <id>}` for the position's bundle (`context`, `base_tex`,
+`current_tex`). Take the `saved_answers` and `cover_letter_examples` from the `export_prep` result (call
+`export_prep` with `{"position_ids": [<id>]}` if you don't have it). Produce:
 
 1. **`cv_tex`**: the tailored CV (full LaTeX source, starting from `current_tex`). Follow every tailoring rule listed
    under 'CV tailoring rules' below

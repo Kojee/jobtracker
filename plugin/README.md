@@ -96,6 +96,6 @@ The skills use these tools (inputs and outputs are defined in `core/crates/types
 
 - scan: `scan_companies`, `get_snapshot_text`, `apply_scan`, `update_company`, `list_captures`, `get_capture_text`,
   `apply_capture`, `skip_capture`, `fetch_details`, `status`
-- match, skills, profile: `export_matches`, `apply_matches`, `export_skills`, `apply_skills`, `export_profile`,
-  `apply_profile`
+- match, skills, profile: `export_matches`, `apply_matches`, `export_skills`, `apply_skills`, `list_skills`,
+  `export_profile`, `apply_profile`
 - documents: `find_positions`, `export_tailor`, `apply_tailor`, `compile_latex`, `export_prep`, `apply_prep`

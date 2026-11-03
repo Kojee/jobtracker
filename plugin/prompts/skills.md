@@ -63,8 +63,9 @@ instead of reusing the first result).
 
 ## 4. Report
 
-From the extractions you applied in this run (plus the vocabulary levels), list the top 10 skills with level
-`unknown` or `learning` by number of positions asking for them, with how many of those list it as required.
-Add one or two sentences on which ones look like the best learning
+Call `list_skills` with `{}` (`include_closed: true` to count closed positions too). It returns
+`positions_analysed`, `good_fit_positions`, `good_fit_score` and `skills` (name, category, level,
+level_set_by_user, `positions`, `required`, `good_fit`). List the top 10 skills with level `unknown` or `learning`
+by `positions`, with `required` and `good_fit` counts (good fit = match score `good_fit_score`+). Add one or two sentences on which ones look like the best learning
 investment given the profile (adjacency to what the user already knows, how often they are required in good-fit
-roles). Point to the Skills screen in the app for the full table (all positions, with good-fit counts). Under 20 lines.
+roles). Point to the Skills screen in the app for the full table. Under 20 lines.
