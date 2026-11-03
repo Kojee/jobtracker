@@ -8,6 +8,7 @@ cargo build -p jobtracker-ffi
 cargo run -q -p jobtracker-ffi --bin uniffi-bindgen -- generate \
     --library target/debug/libjobtracker_ffi.dylib --language swift --out-dir spikes/uniffi-swift/Generated
 G="$HERE/Generated"
+mkdir -p "$HERE/Sources/JobTrackerCore" "$HERE/Sources/JobTrackerCoreFFI"
 cp "$G/JobTrackerCore.swift" "$HERE/Sources/JobTrackerCore/"
 cp "$G/JobTrackerCoreFFI.h" "$HERE/Sources/JobTrackerCoreFFI/"
 # SwiftPM wants module.modulemap; add the link directive so the static lib is linked automatically.
