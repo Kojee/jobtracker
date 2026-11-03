@@ -32,24 +32,3 @@ pub mod reply;
 pub mod sf_unify;
 
 pub use registry::{adapter_for, detect_adapter, Detected};
-
-/// Placeholder body for adapters not yet ported. Replaced by the owning package.
-macro_rules! unported {
-    ($ty:ident, $name:literal) => {
-        pub struct $ty;
-        impl types::scrape::Adapter for $ty {
-            fn name(&self) -> &'static str {
-                $name
-            }
-            fn fetch(
-                &self,
-                _http: &dyn types::http::HttpClient,
-                _cfg: &types::scrape::AdapterConfig,
-                _ctx: &types::scrape::FetchContext,
-            ) -> types::Result<types::scrape::FetchResult> {
-                Err(types::Error::Other(format!("adapter `{}` not ported yet", $name)))
-            }
-        }
-    };
-}
-pub(crate) use unported;

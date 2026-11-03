@@ -28,6 +28,9 @@ pub struct FixtureMeta {
     pub adapter: String,
     #[serde(default)]
     pub config: AdapterConfig,
+    /// The user's scan filters at recording time; adapters that search by keyword depend on them.
+    #[serde(default)]
+    pub filters: crate::filters::ScanFilters,
     #[serde(default)]
     pub recorded_at: String,
 }
@@ -42,6 +45,8 @@ struct Recorded {
     body: String,
     #[serde(default)]
     payload: Option<Value>,
+    #[serde(default)]
+    error: Option<String>,
 }
 
 /// Serves recorded responses. Each recorded entry is served at most once in order, so an adapter that
@@ -118,7 +123,14 @@ impl FixtureClient {
             }
         }
         drop(entries);
-        let body = std::fs::read_to_string(self.dir.join(&e.body))?;
+        if e.status == 0 {
+            // Recorded as a transport failure (timeout, reset): no body file exists.
+            return Err(Error::Http {
+                url: e.url,
+                status: None,
+                message: e.error.unwrap_or_else(|| "recorded transport error".into()),
+            });
+        }
         if !(200..300).contains(&e.status) {
             return Err(Error::Http {
                 url: e.url,
@@ -126,6 +138,7 @@ impl FixtureClient {
                 message: format!("recorded status {}", e.status),
             });
         }
+        let body = std::fs::read_to_string(self.dir.join(&e.body))?;
         Ok(HttpResponse {
             url: e.url,
             status: e.status,
