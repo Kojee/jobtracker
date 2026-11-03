@@ -95,7 +95,7 @@ private struct Sidebar: View {
         guard let stats = core.stats else { return 0 }
         switch item {
         case .positions: return stats.positionsNew
-        case .apply: return stats.positionsReady
+        case .apply: return stats.positionsReady + stats.positionsReadyClosed
         case .scans: return stats.snapshotsNeedingReview + stats.capturesPending
         default: return 0
         }

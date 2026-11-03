@@ -16,7 +16,7 @@ struct ErrorBanner: View {
                     .font(TypeScale.secondary)
                     .foregroundStyle(SemanticColor.textSecondary)
                     .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(4)
             }
             Spacer(minLength: Spacing.s)
             if let onRetry {
