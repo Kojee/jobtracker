@@ -18,7 +18,7 @@ struct ApplyCard: View {
     @State private var answersExpanded = false
     @State private var copied: String?
 
-    private var answers: [PrepAnswer] { detail.map { PrepAnswer.decodeList($0.prepAnswersJson) } ?? [] }
+    private var answers: [ApplyPrepAnswer] { detail.map { ApplyPrepAnswer.decodeList($0.prepAnswersJson) } ?? [] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
@@ -146,7 +146,7 @@ struct ApplyCard: View {
 
     // MARK: answers
 
-    private func answerView(_ answer: PrepAnswer, key: String) -> some View {
+    private func answerView(_ answer: ApplyPrepAnswer, key: String) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(alignment: .firstTextBaseline) {
                 Text(answer.question).font(TypeScale.secondary.weight(.semibold))

@@ -132,14 +132,14 @@ final class ApplicationsStatsTests: XCTestCase {
 final class ApplyQueueModelTests: XCTestCase {
     func testPrepAnswersDecodeLeniently() {
         let json = #"[{"question": "Why us?", "answer": "Because."}, {"question": "Notice"}, {}, {"answer": " x "}]"#
-        XCTAssertEqual(PrepAnswer.decodeList(json), [
-            PrepAnswer(question: "Why us?", answer: "Because."),
-            PrepAnswer(question: "Notice", answer: ""),
-            PrepAnswer(question: "", answer: "x"),
+        XCTAssertEqual(ApplyPrepAnswer.decodeList(json), [
+            ApplyPrepAnswer(question: "Why us?", answer: "Because."),
+            ApplyPrepAnswer(question: "Notice", answer: ""),
+            ApplyPrepAnswer(question: "", answer: "x"),
         ])
-        XCTAssertEqual(PrepAnswer.decodeList("[]"), [])
-        XCTAssertEqual(PrepAnswer.decodeList("null"), [])
-        XCTAssertEqual(PrepAnswer.decodeList("not json"), [])
+        XCTAssertEqual(ApplyPrepAnswer.decodeList("[]"), [])
+        XCTAssertEqual(ApplyPrepAnswer.decodeList("null"), [])
+        XCTAssertEqual(ApplyPrepAnswer.decodeList("not json"), [])
     }
 
     func testKeyboardSelectionClampsAndFollowsRemovals() {

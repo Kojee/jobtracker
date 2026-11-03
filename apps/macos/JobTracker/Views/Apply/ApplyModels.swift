@@ -1,12 +1,12 @@
 import Foundation
 
 /// One drafted answer from `PositionDetail.prepAnswersJson` (`[{question, answer}]`, written by `/prep`).
-struct PrepAnswer: Codable, Hashable, Sendable {
+struct ApplyPrepAnswer: Codable, Hashable, Sendable {
     var question: String
     var answer: String
 
     /// Lenient: invalid JSON, `null` or entries missing a field give fewer (or no) answers, never an error.
-    static func decodeList(_ json: String) -> [PrepAnswer] {
+    static func decodeList(_ json: String) -> [ApplyPrepAnswer] {
         struct Loose: Decodable {
             var question: String?
             var answer: String?
@@ -16,7 +16,7 @@ struct PrepAnswer: Codable, Hashable, Sendable {
         return items.compactMap { item in
             let q = item.question?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let a = item.answer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return q.isEmpty && a.isEmpty ? nil : PrepAnswer(question: q, answer: a)
+            return q.isEmpty && a.isEmpty ? nil : ApplyPrepAnswer(question: q, answer: a)
         }
     }
 }
