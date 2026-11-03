@@ -6,12 +6,16 @@ license.workspace = true
 publish.workspace = true
 description = "Headless CLI over the core: scans, exports, imports; also runs the server without a UI"
 
+[lib]
+name = "jobtracker_cli"
+path = "src/lib.rs"
+
 [[bin]]
 name = "jobtracker"
 path = "src/main.rs"
 
 [dependencies]
-types = { workspace = true }
+types = { workspace = true, features = ["test-support"] }
 model = { workspace = true }
 scrape = { workspace = true }
 adapters = { workspace = true }
@@ -23,6 +27,10 @@ serde_json = { workspace = true }
 anyhow = { workspace = true }
 rusqlite = { workspace = true }
 chrono = { workspace = true }
+# Token generation for `serve` (shared with the FFI through the library target).
+getrandom = "0.2"
+# Ctrl-C wait in `serve`.
+tokio = { workspace = true, features = ["rt", "signal"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -10,7 +10,15 @@
 
 uniffi::setup_scaffolding!();
 
-use std::sync::Arc;
+mod convert;
+mod extract;
+
+use std::panic::AssertUnwindSafe;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use jobtracker_cli::server_settings;
+use types::domain::{CaptureStatus, DocumentKind, PositionStatus, ScrapeStatus, SkillLevel, SnapshotStatus, Source};
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 #[uniffi(flat_error)]
@@ -302,6 +310,102 @@ pub struct ServerStatus {
 #[derive(uniffi::Object)]
 pub struct Core {
     inner: mcp::Core,
+    /// The running extension/MCP server, if started from this process.
+    server: Mutex<Option<server::ServerHandle>>,
+}
+
+impl Core {
+    fn db(&self) -> &model::Db {
+        &self.inner.db
+    }
+
+    fn data_dir(&self) -> &Path {
+        &self.inner.data_dir
+    }
+
+    fn company(&self, id: i64) -> Result<CompanyRow, CoreError> {
+        model::companies::list(self.db())?
+            .into_iter()
+            .find(|c| c.company.id == id)
+            .map(convert::company_row)
+            .ok_or_else(|| convert::not_found("company", id))
+    }
+
+    fn position_detail(&self, id: i64) -> Result<PositionDetail, CoreError> {
+        let item = model::positions::get_item(self.db(), id)?;
+        let comments = model::comments::list(self.db(), id)?
+            .into_iter()
+            .map(convert::comment_row)
+            .collect();
+        let skills = model::skills::position_skills(self.db(), id)?
+            .into_iter()
+            .map(convert::position_skill_row)
+            .collect();
+        let row = convert::position_row(&item);
+        let p = item.position;
+        Ok(PositionDetail {
+            row,
+            prep_answers_json: convert::json_string(&p.prep_answers)?,
+            description: p.description,
+            external_id: p.external_id,
+            match_rationale: p.match_rationale,
+            next_action: p.next_action,
+            contact: p.contact,
+            notes: p.notes,
+            interviewed_at: p.interviewed_at.map(model::fmt_date),
+            rejected_at: p.rejected_at.map(model::fmt_date),
+            closed_at: p.closed_at.map(model::fmt_dt),
+            prep_note: p.prep_note,
+            comments,
+            skills,
+        })
+    }
+
+    fn document_row(&self, doc: types::domain::Document) -> Result<DocumentRow, CoreError> {
+        convert::document_row(self.data_dir(), doc)
+    }
+
+    fn lock_server(&self) -> MutexGuard<'_, Option<server::ServerHandle>> {
+        self.server.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn status_with(&self, running: Option<&server::ServerHandle>) -> Result<ServerStatus, CoreError> {
+        let port = match running {
+            Some(h) => h.addr.port(),
+            None => server_settings::port(self.db())?,
+        };
+        Ok(ServerStatus {
+            running: running.is_some(),
+            port,
+            token: server_settings::token(self.db())?,
+            mcp_url: format!("{}/mcp", server_settings::base_url(port)),
+        })
+    }
+
+    /// Start with the stored port and token. A panic in the server (its stub before package 13) becomes an error.
+    fn spawn_server(&self) -> Result<server::ServerHandle, CoreError> {
+        let port = server_settings::port(self.db())?;
+        let token = server_settings::token(self.db())?;
+        let core = self.inner.clone();
+        std::panic::catch_unwind(AssertUnwindSafe(move || server::Server::start(core, port, token)))
+            .map_err(|_| CoreError::Failed("the server panicked while starting".into()))?
+            .map_err(CoreError::from)
+    }
+
+    fn halt_server(handle: server::ServerHandle) -> Result<(), CoreError> {
+        std::panic::catch_unwind(AssertUnwindSafe(move || server::Server::stop(handle)))
+            .map_err(|_| CoreError::Failed("the server panicked while stopping".into()))
+    }
+
+    /// After a port or token change: restart a running server so it picks the new setting up.
+    fn restart_if_running(&self) -> Result<ServerStatus, CoreError> {
+        let mut guard = self.lock_server();
+        if let Some(handle) = guard.take() {
+            Self::halt_server(handle)?;
+            *guard = Some(self.spawn_server()?);
+        }
+        self.status_with(guard.as_ref())
+    }
 }
 
 #[uniffi::export]
@@ -314,184 +418,409 @@ impl Core {
         let db = model::Db::open(dir.join("jobtracker.sqlite3"))?;
         Ok(Arc::new(Self {
             inner: mcp::Core::new(db, dir),
+            server: Mutex::new(None),
         }))
     }
 
     /// `status` tool output as JSON (`types::mcp::StatusOutput`).
     pub fn stats_json(&self) -> Result<String, CoreError> {
-        let _ = &self.inner;
-        unimplemented!("package 14")
+        let value = match mcp::call_tool(&self.inner, "status", serde_json::json!({})) {
+            // Until the scan package registers `status`, compute the same struct directly.
+            Err(types::Error::NotFound(m)) if m == "tool status" => {
+                serde_json::to_value(model::services::stats(self.db())?)
+                    .map_err(|e| CoreError::Failed(e.to_string()))?
+            }
+            other => other?,
+        };
+        convert::json_string(&value)
     }
 
     // -- companies
     pub fn list_companies(&self) -> Result<Vec<CompanyRow>, CoreError> {
-        unimplemented!("package 14")
+        Ok(model::companies::list(self.db())?
+            .into_iter()
+            .map(convert::company_row)
+            .collect())
     }
-    pub fn create_company(
-        &self,
-        _name: String,
-        _careers_url: String,
-        _website: String,
-    ) -> Result<CompanyRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn create_company(&self, name: String, careers_url: String, website: String) -> Result<CompanyRow, CoreError> {
+        let c = model::companies::create(
+            self.db(),
+            &model::companies::NewCompany {
+                name,
+                careers_url,
+                website,
+                notes: String::new(),
+            },
+        )?;
+        self.company(c.id)
     }
     pub fn update_company(
         &self,
-        _id: i64,
-        _name: Option<String>,
-        _careers_url: Option<String>,
-        _website: Option<String>,
-        _scrape_status: Option<String>,
-        _notes: Option<String>,
+        id: i64,
+        name: Option<String>,
+        careers_url: Option<String>,
+        website: Option<String>,
+        scrape_status: Option<String>,
+        notes: Option<String>,
     ) -> Result<CompanyRow, CoreError> {
-        unimplemented!("package 14")
+        let patch = model::companies::CompanyPatch {
+            name,
+            careers_url,
+            website,
+            scrape_status: convert::opt_enum("scrape_status", scrape_status.as_deref(), ScrapeStatus::parse)?,
+            scrape_note: None,
+            notes,
+        };
+        model::companies::update(self.db(), id, &patch)?;
+        self.company(id)
     }
-    pub fn delete_company(&self, _id: i64) -> Result<(), CoreError> {
-        unimplemented!("package 14")
+    pub fn delete_company(&self, id: i64) -> Result<(), CoreError> {
+        Ok(model::companies::delete(self.db(), id)?)
     }
-    pub fn mark_company_checked(&self, _id: i64) -> Result<CompanyRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn mark_company_checked(&self, id: i64) -> Result<CompanyRow, CoreError> {
+        model::companies::mark_checked_manually(self.db(), id)?;
+        self.company(id)
     }
 
     // -- positions
-    pub fn list_positions(&self, _filter: PositionFilter) -> Result<Vec<PositionRow>, CoreError> {
-        unimplemented!("package 14")
+    pub fn list_positions(&self, filter: PositionFilter) -> Result<Vec<PositionRow>, CoreError> {
+        let f = model_filter(&filter)?;
+        Ok(model::positions::list(self.db(), &f)?
+            .iter()
+            .map(convert::position_row)
+            .collect())
     }
-    pub fn count_positions(&self, _filter: PositionFilter) -> Result<u32, CoreError> {
-        unimplemented!("package 14")
+    pub fn count_positions(&self, filter: PositionFilter) -> Result<u32, CoreError> {
+        let mut f = model_filter(&filter)?;
+        f.limit = None;
+        f.offset = None;
+        let n = model::positions::count(self.db(), &f)?;
+        Ok(u32::try_from(n).unwrap_or(u32::MAX))
     }
-    pub fn get_position(&self, _id: i64) -> Result<PositionDetail, CoreError> {
-        unimplemented!("package 14")
+    pub fn get_position(&self, id: i64) -> Result<PositionDetail, CoreError> {
+        self.position_detail(id)
     }
     pub fn create_position(
         &self,
-        _company_id: i64,
-        _title: String,
-        _url: String,
-        _location: String,
+        company_id: i64,
+        title: String,
+        url: String,
+        location: String,
     ) -> Result<PositionDetail, CoreError> {
-        unimplemented!("package 14")
+        model::companies::get(self.db(), company_id)?;
+        let p = model::positions::create(
+            self.db(),
+            &model::positions::NewPosition {
+                company_id,
+                title,
+                url,
+                location,
+                source: Some(Source::Manual),
+                ..Default::default()
+            },
+        )?;
+        self.position_detail(p.id)
     }
     /// Setting status to `applied` snapshots the position's documents as sent revisions.
-    pub fn update_position(&self, _id: i64, _patch: PositionPatch) -> Result<PositionDetail, CoreError> {
-        unimplemented!("package 14")
+    pub fn update_position(&self, id: i64, patch: PositionPatch) -> Result<PositionDetail, CoreError> {
+        let applied_at = match patch.applied_at.as_deref().map(str::trim) {
+            None => None,
+            Some("") => Some(None),
+            Some(s) => Some(Some(model::parse_date(s).ok_or_else(|| {
+                CoreError::Invalid(format!("applied_at: {s:?} is not a YYYY-MM-DD date"))
+            })?)),
+        };
+        let m = model::positions::PositionPatch {
+            status: convert::opt_enum("status", patch.status.as_deref(), PositionStatus::parse)?,
+            applied_at,
+            next_action: patch.next_action,
+            contact: patch.contact,
+            notes: patch.notes,
+            title: patch.title,
+            url: patch.url,
+            location: patch.location,
+            salary: patch.salary,
+            description: patch.description,
+            ..Default::default()
+        };
+        let updated = model::positions::update(self.db(), id, &m)?;
+        if updated.became_applied {
+            // Freeze the CV and cover letter exactly as they were sent (PositionViewSet.perform_update).
+            let documents = self.inner.documents();
+            for doc in model::documents::for_position(self.db(), id)? {
+                documents.snapshot_sent(doc.id, "sent with application")?;
+            }
+        }
+        self.position_detail(id)
     }
-    pub fn delete_position(&self, _id: i64) -> Result<(), CoreError> {
-        unimplemented!("package 14")
+    pub fn delete_position(&self, id: i64) -> Result<(), CoreError> {
+        let docs = model::documents::for_position(self.db(), id)?;
+        model::positions::delete(self.db(), id)?;
+        let documents = self.inner.documents();
+        for doc in docs {
+            documents.delete_files(doc.id)?;
+        }
+        Ok(())
     }
-    pub fn add_comment(&self, _position_id: i64, _text: String) -> Result<CommentRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn add_comment(&self, position_id: i64, text: String) -> Result<CommentRow, CoreError> {
+        model::positions::get(self.db(), position_id)?;
+        Ok(convert::comment_row(model::comments::create(
+            self.db(),
+            position_id,
+            &text,
+        )?))
     }
-    pub fn delete_comment(&self, _id: i64) -> Result<(), CoreError> {
-        unimplemented!("package 14")
+    pub fn delete_comment(&self, id: i64) -> Result<(), CoreError> {
+        Ok(model::comments::delete(self.db(), id)?)
     }
     /// Prepared positions still new/looking: the Apply queue.
     pub fn apply_queue(&self) -> Result<Vec<PositionRow>, CoreError> {
-        unimplemented!("package 14")
+        Ok(model::positions::ready_queue(self.db())?
+            .iter()
+            .map(convert::position_row)
+            .collect())
     }
     pub fn applications(&self) -> Result<Vec<ApplicationRow>, CoreError> {
-        unimplemented!("package 14")
+        Ok(model::services::applications(self.db())?
+            .into_iter()
+            .map(convert::application_row)
+            .collect())
     }
 
     // -- profile
     pub fn profile(&self) -> Result<ProfileRow, CoreError> {
-        unimplemented!("package 14")
+        convert::profile_row(model::profile::get(self.db())?)
     }
-    pub fn update_profile(&self, _patch: ProfilePatch) -> Result<ProfileRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn update_profile(&self, patch: ProfilePatch) -> Result<ProfileRow, CoreError> {
+        let application_fields = patch
+            .application_fields_json
+            .as_deref()
+            .map(|s| {
+                serde_json::from_str::<serde_json::Value>(s)
+                    .map_err(|e| CoreError::Invalid(format!("application_fields_json: {e}")))
+            })
+            .transpose()?;
+        let m = model::profile::ProfilePatch {
+            data: None,
+            preferences: patch.preferences,
+            projects: patch.projects,
+            filter_locations: patch.filter_locations,
+            filter_keywords: patch.filter_keywords,
+            filter_exclude_keywords: patch.filter_exclude_keywords,
+            filter_exclude_locations: patch.filter_exclude_locations,
+            application_fields,
+        };
+        convert::profile_row(model::profile::update(self.db(), &m)?)
     }
     /// Store an uploaded CV (.tex/.pdf/.txt/.docx), extract its text, and for .tex create the base CV document.
-    pub fn upload_cv(&self, _path: String) -> Result<ProfileRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn upload_cv(&self, path: String) -> Result<ProfileRow, CoreError> {
+        let src = PathBuf::from(&path);
+        let name = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|n| !n.is_empty())
+            .ok_or_else(|| CoreError::Invalid(format!("{path}: not a file path")))?
+            .to_string();
+        if !src.is_file() {
+            return Err(CoreError::NotFound(format!("file {path}")));
+        }
+        let dir = self.data_dir().join("uploads").join("cv");
+        std::fs::create_dir_all(&dir).map_err(|e| CoreError::Failed(format!("{}: {e}", dir.display())))?;
+        let dst = dir.join(&name);
+        let same_file = matches!(
+            (src.canonicalize(), dst.canonicalize()),
+            (Ok(a), Ok(b)) if a == b
+        );
+        if !same_file {
+            std::fs::copy(&src, &dst).map_err(|e| CoreError::Failed(format!("copying {path}: {e}")))?;
+        }
+        let text = extract::extract_cv_text(&dst)?;
+        model::profile::set_cv(self.db(), &format!("cv/{name}"), &text)?;
+        self.inner.documents().apply_uploaded_cv(&name)?;
+        self.profile()
     }
     pub fn list_answers(&self) -> Result<Vec<AnswerRow>, CoreError> {
-        unimplemented!("package 14")
+        Ok(model::answers::list(self.db())?
+            .into_iter()
+            .map(convert::answer_row)
+            .collect())
     }
-    pub fn save_answer(&self, _id: Option<i64>, _question: String, _answer: String) -> Result<AnswerRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn save_answer(&self, id: Option<i64>, question: String, answer: String) -> Result<AnswerRow, CoreError> {
+        let a = match id {
+            None => model::answers::create(self.db(), &question, &answer)?,
+            Some(id) => model::answers::update(self.db(), id, Some(&question), Some(&answer))?,
+        };
+        Ok(convert::answer_row(a))
     }
-    pub fn delete_answer(&self, _id: i64) -> Result<(), CoreError> {
-        unimplemented!("package 14")
+    pub fn delete_answer(&self, id: i64) -> Result<(), CoreError> {
+        Ok(model::answers::delete(self.db(), id)?)
     }
 
     // -- documents
     pub fn base_cv(&self) -> Result<Option<DocumentRow>, CoreError> {
-        unimplemented!("package 14")
+        // Like Django's `base_cv` view: created (from the uploaded .tex, or empty) on first access.
+        self.inner
+            .documents()
+            .get_base_cv(true)?
+            .map(|d| self.document_row(d))
+            .transpose()
     }
-    pub fn get_document(&self, _id: i64) -> Result<DocumentRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn get_document(&self, id: i64) -> Result<DocumentRow, CoreError> {
+        self.document_row(model::documents::get(self.db(), id)?)
     }
-    pub fn position_documents(&self, _position_id: i64) -> Result<Vec<DocumentRow>, CoreError> {
-        unimplemented!("package 14")
+    pub fn position_documents(&self, position_id: i64) -> Result<Vec<DocumentRow>, CoreError> {
+        model::documents::for_position(self.db(), position_id)?
+            .into_iter()
+            .map(|d| self.document_row(d))
+            .collect()
     }
     /// Create the tailored CV (forked from the base) or a blank cover letter for a position.
-    pub fn create_position_document(&self, _position_id: i64, _kind: String) -> Result<DocumentRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn create_position_document(&self, position_id: i64, kind: String) -> Result<DocumentRow, CoreError> {
+        let kind = convert::parse_enum("kind", &kind, DocumentKind::parse)?;
+        let (doc, _) = self
+            .inner
+            .documents()
+            .get_or_create_position_document(position_id, kind)?;
+        self.document_row(doc)
     }
     /// Save as a new revision and compile. Returns the updated document (status, errors, page count).
-    pub fn save_document(&self, _id: i64, _source: String, _note: String) -> Result<DocumentRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn save_document(&self, id: i64, source: String, note: String) -> Result<DocumentRow, CoreError> {
+        let doc = self.inner.documents().edit_source(id, &source, &note)?;
+        self.document_row(doc)
     }
-    pub fn compile_document(&self, _id: i64) -> Result<DocumentRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn compile_document(&self, id: i64) -> Result<DocumentRow, CoreError> {
+        let doc = self.inner.documents().compile_document(id)?;
+        self.document_row(doc)
     }
-    pub fn list_revisions(&self, _document_id: i64) -> Result<Vec<RevisionRow>, CoreError> {
-        unimplemented!("package 14")
+    pub fn list_revisions(&self, document_id: i64) -> Result<Vec<RevisionRow>, CoreError> {
+        model::documents::get(self.db(), document_id)?;
+        Ok(self
+            .inner
+            .documents()
+            .revisions(document_id)?
+            .into_iter()
+            .map(convert::revision_row)
+            .collect())
     }
-    pub fn revision_source(&self, _revision_id: i64) -> Result<String, CoreError> {
-        unimplemented!("package 14")
+    pub fn revision_source(&self, revision_id: i64) -> Result<String, CoreError> {
+        Ok(model::documents::get_revision(self.db(), revision_id)?.source)
     }
-    pub fn restore_revision(&self, _revision_id: i64) -> Result<DocumentRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn restore_revision(&self, revision_id: i64) -> Result<DocumentRow, CoreError> {
+        let rev = model::documents::get_revision(self.db(), revision_id)?;
+        let doc = self.inner.documents().restore_revision(rev.document_id, revision_id)?;
+        self.document_row(doc)
     }
-    pub fn delete_document(&self, _id: i64) -> Result<(), CoreError> {
-        unimplemented!("package 14")
+    pub fn delete_document(&self, id: i64) -> Result<(), CoreError> {
+        model::documents::delete(self.db(), id)?;
+        Ok(self.inner.documents().delete_files(id)?)
     }
 
     // -- skills
-    pub fn skills(&self, _include_closed: bool) -> Result<SkillsSummary, CoreError> {
-        unimplemented!("package 14")
+    pub fn skills(&self, include_closed: bool) -> Result<SkillsSummary, CoreError> {
+        let s = model::skills::summary(self.db(), include_closed)?;
+        Ok(SkillsSummary {
+            positions_analysed: s.positions_analysed,
+            good_fit_positions: s.good_fit_positions,
+            good_fit_score: s.good_fit_score,
+            skills: s.skills.into_iter().map(convert::skill_row).collect(),
+        })
     }
-    pub fn set_skill_level(&self, _id: i64, _level: String) -> Result<SkillRow, CoreError> {
-        unimplemented!("package 14")
+    pub fn set_skill_level(&self, id: i64, level: String) -> Result<SkillRow, CoreError> {
+        let level = convert::parse_enum("level", &level, SkillLevel::parse)?;
+        let skill = model::skills::set_level(self.db(), id, level)?;
+        // Counts as the Skills page shows them (open positions); zero when no open position asks for it.
+        let counted = model::skills::summary(self.db(), false)?
+            .skills
+            .into_iter()
+            .find(|s| s.skill.id == id);
+        Ok(convert::skill_row(counted.unwrap_or(model::skills::SkillCount {
+            skill,
+            positions: 0,
+            required: 0,
+            good_fit: 0,
+        })))
     }
 
     // -- scans and captures
-    pub fn list_scan_runs(&self, _limit: u32) -> Result<Vec<ScanRunRow>, CoreError> {
-        unimplemented!("package 14")
+    pub fn list_scan_runs(&self, limit: u32) -> Result<Vec<ScanRunRow>, CoreError> {
+        let limit = usize::try_from(limit).unwrap_or(usize::MAX);
+        model::scans::list_runs(self.db(), limit)?
+            .into_iter()
+            .map(convert::scan_run_row)
+            .collect()
     }
-    pub fn list_snapshots(&self, _run_id: Option<i64>, _status: Option<String>) -> Result<Vec<SnapshotRow>, CoreError> {
-        unimplemented!("package 14")
+    pub fn list_snapshots(&self, run_id: Option<i64>, status: Option<String>) -> Result<Vec<SnapshotRow>, CoreError> {
+        let status = convert::opt_enum("status", status.as_deref(), SnapshotStatus::parse)?;
+        Ok(model::scans::list_snapshots(self.db(), run_id, status)?
+            .into_iter()
+            .map(convert::snapshot_row)
+            .collect())
     }
-    pub fn list_captures(&self, _status: Option<String>) -> Result<Vec<CaptureRow>, CoreError> {
-        unimplemented!("package 14")
+    pub fn list_captures(&self, status: Option<String>) -> Result<Vec<CaptureRow>, CoreError> {
+        let status = convert::opt_enum("status", status.as_deref(), CaptureStatus::parse)?;
+        Ok(model::captures::list(self.db(), status)?
+            .into_iter()
+            .map(convert::capture_row)
+            .collect())
     }
-    pub fn delete_capture(&self, _id: i64) -> Result<(), CoreError> {
-        unimplemented!("package 14")
+    pub fn delete_capture(&self, id: i64) -> Result<(), CoreError> {
+        Ok(model::captures::delete(self.db(), id)?)
     }
 
     // -- server (extension API + MCP)
     pub fn server_status(&self) -> Result<ServerStatus, CoreError> {
-        unimplemented!("package 14")
+        let guard = self.lock_server();
+        self.status_with(guard.as_ref())
     }
     pub fn start_server(&self) -> Result<ServerStatus, CoreError> {
-        unimplemented!("package 14")
+        let mut guard = self.lock_server();
+        if guard.is_none() {
+            *guard = Some(self.spawn_server()?);
+        }
+        self.status_with(guard.as_ref())
     }
     pub fn stop_server(&self) -> Result<(), CoreError> {
-        unimplemented!("package 14")
+        let handle = self.lock_server().take();
+        match handle {
+            Some(h) => Self::halt_server(h),
+            None => Ok(()),
+        }
     }
     pub fn regenerate_token(&self) -> Result<ServerStatus, CoreError> {
-        unimplemented!("package 14")
+        server_settings::regenerate_token(self.db())?;
+        self.restart_if_running()
     }
-    pub fn set_server_port(&self, _port: u16) -> Result<ServerStatus, CoreError> {
-        unimplemented!("package 14")
+    pub fn set_server_port(&self, port: u16) -> Result<ServerStatus, CoreError> {
+        server_settings::set_port(self.db(), port)?;
+        self.restart_if_running()
     }
 
     // -- import
     /// Import the Django app's `data/` folder (db.sqlite3, snapshots, documents, uploads).
-    pub fn import_django(&self, _data_dir: String) -> Result<String, CoreError> {
-        unimplemented!("package 14 (calls cli::import_django from package 7)")
+    pub fn import_django(&self, data_dir: String) -> Result<String, CoreError> {
+        let report = jobtracker_cli::import_django::run(&self.inner, Path::new(&data_dir), false)
+            .map_err(|e| CoreError::Failed(format!("{e:#}")))?;
+        convert::json_string(&report)
     }
+}
+
+/// FFI filter → model filter. Unknown status or sort values are errors, not silently ignored.
+fn model_filter(f: &PositionFilter) -> Result<model::positions::PositionFilter, CoreError> {
+    let sort = match f.sort.as_deref() {
+        None | Some("") => model::positions::PositionSort::default(),
+        Some(s) => convert::parse_enum("sort", s, model::positions::PositionSort::parse)?,
+    };
+    Ok(model::positions::PositionFilter {
+        status: convert::opt_enum("status", f.status.as_deref(), PositionStatus::parse)?,
+        company_id: f.company_id,
+        open_only: f.open_only,
+        prepared_only: f.prepared_only,
+        search: f.search.clone().filter(|s| !s.trim().is_empty()),
+        sort,
+        limit: convert::opt_usize(f.limit),
+        offset: convert::opt_usize(f.offset),
+        ..Default::default()
+    })
 }
 
 /// Library version for the About screen and `/health`.
@@ -499,3 +828,6 @@ impl Core {
 pub fn core_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
+
+#[cfg(test)]
+mod tests;
