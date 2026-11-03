@@ -13,6 +13,8 @@ name = "scrape"
 types = { workspace = true }
 reqwest = { workspace = true }
 scraper = { workspace = true }
+ego-tree = "0.9"
+html5ever = "0.29"
 regex = { workspace = true }
 url = { workspace = true }
 serde_json = { workspace = true }
