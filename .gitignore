@@ -8,3 +8,8 @@
 .DS_Store
 /core/fixtures/_record.log
 /core/fixtures/_summary.json
+# macOS app: generated project, build output, Rust core artefacts (apps/macos/scripts/build-core.sh)
+/apps/macos/JobTracker.xcodeproj/
+/apps/macos/Core/JobTrackerCore.xcframework/
+/apps/macos/Core/Generated/
+/apps/macos/Core/.build/

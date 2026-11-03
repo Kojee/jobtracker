@@ -1,0 +1,38 @@
+import AppKit
+import SwiftUI
+
+@main
+struct JobTrackerApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        WindowGroup("JobTracker", id: "main") {
+            RootView()
+                .environment(\.core, appDelegate.client)
+                .frame(minWidth: 900, minHeight: 560)
+        }
+        .defaultSize(width: 1280, height: 820)
+        .commands {
+            SidebarCommands()
+        }
+    }
+}
+
+/// Owns the `CoreClient`: opens the core at launch (starting the local server) and stops the server on quit.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let client = CoreClient()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // The unit-test host must not touch the user's data folder or bind the server port.
+        guard !AppEnvironment.isRunningTests else { return }
+        Task {
+            await client.bootstrap()
+            DebugLaunchOptions.scheduleSnapshotIfRequested()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        client.shutdown()
+    }
+}
