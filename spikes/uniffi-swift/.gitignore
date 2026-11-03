@@ -1,0 +1,6 @@
+.build/
+Generated/
+Sources/JobTrackerCore/JobTrackerCore.swift
+Sources/JobTrackerCoreFFI/JobTrackerCoreFFI.h
+Sources/JobTrackerCoreFFI/module.modulemap
+*.xcframework/
