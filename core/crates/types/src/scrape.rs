@@ -6,11 +6,10 @@ use serde_json::{Map, Value};
 
 use crate::filters::ScanFilters;
 use crate::http::HttpClient;
-use crate::Result;
 
 /// One posting as an adapter (or the agent, through `apply_scan`) reports it.
 /// `salary` is only filled by adapters whose API exposes compensation (Ashby).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Job {
     pub title: String,
     pub url: String,
@@ -24,6 +23,7 @@ pub struct Job {
     pub salary: String,
     /// Publication date when the ATS exposes one.
     #[serde(default, with = "crate::scrape::opt_datetime")]
+    #[schemars(with = "Option<String>")]
     pub posted_at: Option<DateTime<Utc>>,
 }
 
@@ -86,7 +86,7 @@ impl AdapterConfig {
         self.0.get(key).and_then(Value::as_str)
     }
 
-    pub fn require(&self, key: &str) -> Result<&str> {
+    pub fn require(&self, key: &str) -> crate::Result<&str> {
         self.str(key)
             .ok_or_else(|| crate::Error::Invalid(format!("adapter config is missing `{key}`")))
     }
@@ -117,7 +117,7 @@ pub trait Adapter: Send + Sync {
     /// Name stored on companies and snapshots (`ashby`, `workday`, `html-paged`, ...).
     fn name(&self) -> &'static str;
 
-    fn fetch(&self, http: &dyn HttpClient, cfg: &AdapterConfig, ctx: &FetchContext) -> Result<FetchResult>;
+    fn fetch(&self, http: &dyn HttpClient, cfg: &AdapterConfig, ctx: &FetchContext) -> crate::Result<FetchResult>;
 }
 
 /// Serde helper: `posted_at` is an RFC 3339 string or absent; the Python app also wrote `""` for unknown.

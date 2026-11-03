@@ -17,4 +17,6 @@ adapters = { workspace = true }
 docs = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+schemars = { workspace = true }
+chrono = { workspace = true }
 # Wave 2 adds `rmcp` (official MCP Rust SDK, streamable HTTP transport) and the axum mount.

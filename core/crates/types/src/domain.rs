@@ -143,7 +143,7 @@ pub struct Position {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct QuestionAnswer {
     pub question: String,
     pub answer: String,
@@ -213,7 +213,7 @@ pub struct ScanRun {
     pub summary: ScanSummary,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ScanSummary {
     pub companies: u32,
     pub auto: u32,
@@ -275,7 +275,7 @@ pub struct Document {
 }
 
 /// One entry parsed from the Tectonic log. Same shape the Django app stored in `Document.errors`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LatexError {
     pub line: Option<u32>,
     pub message: String,

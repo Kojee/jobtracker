@@ -1,24 +1,135 @@
-//! MCP surface. Wave 2 packages 10 to 12 fill `scan.rs`, `match_tools.rs`, `docs_tools.rs` and `prompts.rs`.
-//! Every tool is a plain function `fn(&Core, Input) -> Result<Output>` over the structs in `types::mcp`,
-//! registered with rmcp in `router.rs` (orchestrator). Keeping tools as plain functions means the CLI and
-//! the FFI call the same code without going through the protocol.
+//! MCP surface: every tool is a plain function over the structs in `types::mcp`, wrapped in a `Tool` record
+//! (name, description, JSON schema, handler) so the server mounts them generically and the CLI and FFI call
+//! the same code without the protocol.
+//!
+//! Wave 2 ownership: `scan.rs` (package 10), `match_tools.rs` (package 11), `docs_tools.rs` + `prompts.rs`
+//! (package 12). This file, `Tool`, `Core` and `tool()` are contract.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+use serde_json::Value;
+use types::Result;
+
+pub mod docs_tools;
+pub mod match_tools;
+pub mod prompts;
+pub mod scan;
 
 /// Shared handle every tool receives.
 #[derive(Clone)]
 pub struct Core {
     pub db: model::Db,
     pub data_dir: PathBuf,
+    /// HTTP client used by scan tools. Shared so cookies and connection pools persist across calls.
+    pub http: Arc<dyn types::http::HttpClient>,
 }
 
 impl Core {
     pub fn new(db: model::Db, data_dir: PathBuf) -> Self {
-        Self { db, data_dir }
+        let http: Arc<dyn types::http::HttpClient> = match scrape::ReqwestClient::new() {
+            Ok(c) => Arc::new(c),
+            Err(_) => Arc::new(NoHttp),
+        };
+        Self { db, data_dir, http }
     }
+
+    pub fn with_http(db: model::Db, data_dir: PathBuf, http: Arc<dyn types::http::HttpClient>) -> Self {
+        Self { db, data_dir, http }
+    }
+
     pub fn documents(&self) -> docs::Documents {
         docs::Documents::new(self.db.clone(), self.data_dir.clone())
     }
+}
+
+/// Fallback when no HTTP client could be built (tests without network).
+pub struct NoHttp;
+impl types::http::HttpClient for NoHttp {
+    fn get(&self, url: &str) -> Result<types::http::HttpResponse> {
+        Err(types::Error::Http {
+            url: url.into(),
+            status: None,
+            message: "no http client".into(),
+        })
+    }
+    fn get_with_headers(&self, url: &str, _: &[(&str, &str)]) -> Result<types::http::HttpResponse> {
+        self.get(url)
+    }
+    fn post_json(&self, url: &str, _: &Value) -> Result<types::http::HttpResponse> {
+        self.get(url)
+    }
+    fn post_json_with_headers(&self, url: &str, _: &Value, _: &[(&str, &str)]) -> Result<types::http::HttpResponse> {
+        self.get(url)
+    }
+    fn post_form(&self, url: &str, _: &[(&str, &str)], _: &[(&str, &str)]) -> Result<types::http::HttpResponse> {
+        self.get(url)
+    }
+}
+
+pub type Handler = Arc<dyn Fn(&Core, Value) -> Result<Value> + Send + Sync>;
+
+/// One MCP tool. `input_schema` is a JSON Schema object (draft 7, from `schemars`) for the input struct.
+#[derive(Clone)]
+pub struct Tool {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub input_schema: Value,
+    pub handler: Handler,
+}
+
+/// Build a `Tool` from a typed function. Input JSON is deserialised into `I` (missing object → `{}`), the
+/// output serialised back. Errors propagate as `types::Error` for the transport to render.
+pub fn tool<I, O>(name: &'static str, description: &'static str, f: fn(&Core, I) -> Result<O>) -> Tool
+where
+    I: DeserializeOwned + schemars::JsonSchema + 'static,
+    O: Serialize + 'static,
+{
+    let input_schema = serde_json::to_value(schemars::schema_for!(I)).unwrap_or(Value::Null);
+    let handler: Handler = Arc::new(move |core, input| {
+        let input = if input.is_null() {
+            Value::Object(Default::default())
+        } else {
+            input
+        };
+        let parsed: I = serde_json::from_value(input).map_err(|e| types::Error::Invalid(format!("{name}: {e}")))?;
+        let out = f(core, parsed)?;
+        serde_json::to_value(out).map_err(|e| types::Error::Other(e.to_string()))
+    });
+    Tool {
+        name,
+        description,
+        input_schema,
+        handler,
+    }
+}
+
+/// Every tool, in the order prompts use them. Names must match `TOOL_NAMES`.
+pub fn tools() -> Vec<Tool> {
+    let mut all = scan::tools();
+    all.extend(match_tools::tools());
+    all.extend(docs_tools::tools());
+    all
+}
+
+pub fn call_tool(core: &Core, name: &str, input: Value) -> Result<Value> {
+    let t = tools()
+        .into_iter()
+        .find(|t| t.name == name)
+        .ok_or_else(|| types::Error::NotFound(format!("tool {name}")))?;
+    (t.handler)(core, input)
+}
+
+/// An MCP prompt: the skill text with `{{arg}}` placeholders substituted.
+#[derive(Debug, Clone)]
+pub struct Prompt {
+    pub name: &'static str,
+    pub description: String,
+    /// (name, description, required)
+    pub arguments: Vec<(String, String, bool)>,
+    pub text: String,
 }
 
 /// Names of every tool, in the order prompts use them. Stable: the plugin's skills refer to these.
@@ -49,3 +160,31 @@ pub const TOOL_NAMES: &[&str] = &[
 ];
 
 pub const PROMPT_NAMES: &[&str] = &["scan", "match", "skills", "profile", "tailor", "prep"];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tool_wrapper_parses_input_and_builds_schema() {
+        fn echo(_: &Core, i: types::mcp::FindPositionsInput) -> Result<String> {
+            Ok(i.query)
+        }
+        let t = tool("find_positions", "x", echo);
+        assert_eq!(t.input_schema["properties"]["query"]["type"], "string");
+        let core = Core::with_http(
+            model::Db::open_in_memory().unwrap(),
+            PathBuf::from("/tmp"),
+            Arc::new(NoHttp),
+        );
+        let out = (t.handler)(&core, serde_json::json!({"query": "rust"})).unwrap();
+        assert_eq!(out, "rust");
+    }
+
+    #[test]
+    fn registered_tool_names_match_the_constant() {
+        for t in tools() {
+            assert!(TOOL_NAMES.contains(&t.name), "{} not in TOOL_NAMES", t.name);
+        }
+    }
+}

@@ -22,7 +22,7 @@ fn is_false(b: &bool) -> bool {
 
 // ------------------------------------------------------------------------------------------ scan
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ScanCompaniesInput {
     /// Only these company ids. Empty: every company with a careers URL whose status is untested or ok.
     #[serde(default)]
@@ -33,7 +33,7 @@ pub struct ScanCompaniesInput {
 }
 
 /// Counts returned by the upsert, flattened into results. Same keys as `services.upsert_jobs`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct UpsertCounts {
     pub found: u32,
     pub kept: u32,
@@ -43,7 +43,7 @@ pub struct UpsertCounts {
     pub closed: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ScanResultStatus {
     Auto,
@@ -51,7 +51,7 @@ pub enum ScanResultStatus {
     Error,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ScanCompanyResult {
     pub company_id: Id,
     pub company: String,
@@ -74,7 +74,7 @@ pub struct ScanCompanyResult {
     pub counts: Option<UpsertCounts>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ScanCompaniesOutput {
     pub run_id: Id,
     pub summary: ScanSummary,
@@ -83,7 +83,7 @@ pub struct ScanCompaniesOutput {
     pub snapshots_to_review: Vec<ScanCompanyResult>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct GetSnapshotTextInput {
     pub snapshot_id: Id,
     /// 0-based line offset and line count, for pages too long to read at once.
@@ -93,7 +93,7 @@ pub struct GetSnapshotTextInput {
     pub limit: Option<usize>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TextChunk {
     pub id: Id,
     pub company: String,
@@ -105,7 +105,7 @@ pub struct TextChunk {
 }
 
 /// Exactly one of `jobs`, `empty`, `illegible` must be given.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyScanInput {
     pub snapshot_id: Id,
     #[serde(default)]
@@ -121,7 +121,7 @@ pub struct ApplyScanInput {
     pub illegible: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyScanOutput {
     pub company: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -133,7 +133,7 @@ pub struct ApplyScanOutput {
 }
 
 /// Only the given fields change. Setting `careers_url` resets `scrape_status` to untested.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct UpdateCompanyInput {
     pub company_id: Id,
     #[serde(default)]
@@ -150,7 +150,7 @@ pub struct UpdateCompanyInput {
     pub notes: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct CaptureSummary {
     pub id: Id,
     pub url: String,
@@ -158,7 +158,7 @@ pub struct CaptureSummary {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct GetCaptureTextInput {
     pub capture_id: Id,
     #[serde(default)]
@@ -168,7 +168,7 @@ pub struct GetCaptureTextInput {
 }
 
 /// Captures are never filtered: the user chose that page deliberately.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyCaptureInput {
     pub capture_id: Id,
     /// Created if missing (case-insensitive match on name).
@@ -180,7 +180,7 @@ pub struct ApplyCaptureInput {
     pub note: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyCaptureOutput {
     pub company: String,
     pub company_created: bool,
@@ -188,14 +188,14 @@ pub struct ApplyCaptureOutput {
     pub counts: UpsertCounts,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SkipCaptureInput {
     pub capture_id: Id,
     #[serde(default)]
     pub note: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct FetchDetailsInput {
     #[serde(default)]
     pub position_ids: Vec<Id>,
@@ -212,7 +212,7 @@ pub struct FetchDetailsInput {
     pub workers: Option<usize>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum FetchDetailResult {
     Done {
@@ -228,7 +228,7 @@ pub enum FetchDetailResult {
 }
 
 /// `status` tool. Same keys as `GET /api/stats/`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct StatusOutput {
     pub companies: u32,
     pub companies_unscrapable: u32,
@@ -250,7 +250,7 @@ pub struct StatusOutput {
     pub last_scan: Option<LastScan>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LastScan {
     pub id: Id,
     pub started_at: DateTime<Utc>,
@@ -259,7 +259,7 @@ pub struct LastScan {
 
 // ----------------------------------------------------------------------------------------- match
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ExportMatchesInput {
     /// Re-score every open position.
     #[serde(default)]
@@ -274,7 +274,7 @@ pub struct ExportMatchesInput {
     pub max_desc: Option<usize>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct MatchPosition {
     pub id: Id,
     pub company: String,
@@ -286,7 +286,7 @@ pub struct MatchPosition {
     pub description: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ExportMatchesOutput {
     pub profile_version: i32,
     pub profile: Value,
@@ -300,7 +300,7 @@ pub struct ExportMatchesOutput {
     pub profile_empty: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct MatchScore {
     pub id: Id,
     /// 0 to 100.
@@ -309,18 +309,18 @@ pub struct MatchScore {
     pub rationale: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyMatchesInput {
     pub matches: Vec<MatchScore>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyMatchesOutput {
     pub updated: usize,
     pub profile_version: i32,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ExportSkillsInput {
     #[serde(default)]
     pub all: bool,
@@ -338,7 +338,7 @@ pub struct ExportSkillsInput {
     pub max_desc: Option<usize>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SkillVocabularyEntry {
     pub name: String,
     pub category: String,
@@ -347,7 +347,7 @@ pub struct SkillVocabularyEntry {
     pub level_set_by_user: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SkillsPosition {
     pub id: Id,
     pub company: String,
@@ -355,7 +355,7 @@ pub struct SkillsPosition {
     pub description: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ExportSkillsOutput {
     pub profile: Value,
     pub projects: String,
@@ -368,7 +368,7 @@ pub struct ExportSkillsOutput {
 }
 
 /// Adds or updates vocabulary entries. `level` is ignored when the user set it.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SkillDeclaration {
     pub name: String,
     #[serde(default)]
@@ -380,7 +380,7 @@ pub struct SkillDeclaration {
 }
 
 /// A skill reference may be a bare name (required) or an object.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum PositionSkillRef {
     Name(String),
@@ -410,14 +410,14 @@ impl PositionSkillRef {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PositionSkills {
     pub id: Id,
     #[serde(default)]
     pub skills: Vec<PositionSkillRef>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplySkillsInput {
     #[serde(default)]
     pub skills: Vec<SkillDeclaration>,
@@ -425,7 +425,7 @@ pub struct ApplySkillsInput {
     pub positions: Vec<PositionSkills>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplySkillsOutput {
     pub positions: usize,
     pub links: usize,
@@ -434,14 +434,14 @@ pub struct ApplySkillsOutput {
 }
 
 /// `list_skills`: the Skills page numbers. Same shape as `GET /api/skills/` in the Django app.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ListSkillsInput {
     /// Count closed positions too. Default false.
     #[serde(default)]
     pub include_closed: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SkillStats {
     pub id: Id,
     pub name: String,
@@ -457,7 +457,7 @@ pub struct SkillStats {
     pub good_fit: u32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ListSkillsOutput {
     pub positions_analysed: u32,
     pub good_fit_positions: u32,
@@ -465,7 +465,7 @@ pub struct ListSkillsOutput {
     pub skills: Vec<SkillStats>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ExportProfileOutput {
     pub cv_file: String,
     pub cv_uploaded_at: Option<DateTime<Utc>>,
@@ -479,13 +479,13 @@ pub struct ExportProfileOutput {
     pub cv_chars: usize,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyProfileInput {
     /// The structured profile object. Replaces `Profile.data` and bumps the version.
     pub profile: Value,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyProfileOutput {
     pub profile_version: i32,
     pub keys: Vec<String>,
@@ -494,7 +494,7 @@ pub struct ApplyProfileOutput {
 // ------------------------------------------------------------------------------------------ docs
 
 /// `find_positions`: words matched against company name and title, like `export_tailor --search`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct FindPositionsInput {
     pub query: String,
     /// Default 15.
@@ -502,7 +502,7 @@ pub struct FindPositionsInput {
     pub limit: Option<usize>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PositionSummary {
     pub id: Id,
     pub company: String,
@@ -512,12 +512,12 @@ pub struct PositionSummary {
     pub status: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ExportTailorInput {
     pub position_id: Id,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TailorPosition {
     pub id: Id,
     pub company: String,
@@ -530,13 +530,13 @@ pub struct TailorPosition {
     pub description: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct MatchInfo {
     pub score: Option<i32>,
     pub rationale: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TailoredCvInfo {
     pub exists: bool,
     pub document_id: Option<Id>,
@@ -545,7 +545,7 @@ pub struct TailoredCvInfo {
 }
 
 /// `context.json` of `/tailor` and `/prep`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TailorContext {
     pub position: TailorPosition,
     #[serde(rename = "match")]
@@ -558,7 +558,7 @@ pub struct TailorContext {
 }
 
 /// Everything `/tailor` used to write to `data/exchange/tailor_<id>/`, inline.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TailorBundle {
     pub context: TailorContext,
     /// The profile's base CV source.
@@ -571,7 +571,7 @@ pub struct TailorBundle {
     pub description_chars: usize,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyTailorInput {
     pub position_id: Id,
     /// Full LaTeX source of the tailored CV.
@@ -582,7 +582,7 @@ pub struct ApplyTailorInput {
 }
 
 /// Result of saving and compiling a document. Same keys the Python commands returned.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct DocumentResult {
     pub document_id: Id,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -595,12 +595,12 @@ pub struct DocumentResult {
 }
 
 /// Compile without saving, so the agent can check a draft before `apply_tailor`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct CompileLatexInput {
     pub tex: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct CompileLatexOutput {
     pub ok: bool,
     pub errors: Vec<LatexError>,
@@ -609,7 +609,7 @@ pub struct CompileLatexOutput {
     pub log_tail: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ExportPrepInput {
     /// Default 8.
     #[serde(default)]
@@ -626,7 +626,7 @@ pub struct ExportPrepInput {
     pub include_bundles: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PrepPosition {
     pub id: Id,
     pub company: String,
@@ -643,7 +643,7 @@ pub struct PrepPosition {
     pub bundle: Option<TailorBundle>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct CoverLetterExample {
     pub company: String,
     pub title: String,
@@ -652,7 +652,7 @@ pub struct CoverLetterExample {
 }
 
 /// `batch.json` plus every per-position folder, inline.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ExportPrepOutput {
     pub count: usize,
     pub positions: Vec<PrepPosition>,
@@ -662,7 +662,7 @@ pub struct ExportPrepOutput {
 }
 
 /// One position per call (subagents call it independently). All content fields optional.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyPrepInput {
     pub position_id: Id,
     /// Tailored CV source. Saved as a revision noted "/prep: tailored CV".
@@ -678,7 +678,7 @@ pub struct ApplyPrepInput {
     pub note: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ApplyPrepOutput {
     pub id: Id,
     pub company: String,
