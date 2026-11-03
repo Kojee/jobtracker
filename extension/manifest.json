@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Job Tracker",
+  "version": "2.0",
+  "description": "Capture careers pages for /scan and fill application forms from the local Job Tracker app.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1/*", "http://localhost/*",
+    "https://*.greenhouse.io/*", "https://*.lever.co/*", "https://*.ashbyhq.com/*", "https://apply.workable.com/*",
+    "https://*.smartrecruiters.com/*", "https://*.teamtailor.com/*", "https://*.recruitee.com/*", "https://*.personio.de/*",
+    "https://*.personio.com/*", "https://*.workable.com/*", "https://*.join.com/*", "https://join.com/*"
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Job Tracker" },
+  "options_ui": { "page": "options.html", "open_in_tab": false },
+  "icons": { "128": "icon.png" }
+}

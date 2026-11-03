@@ -1,0 +1,26 @@
+{
+  "name": "jobtracker",
+  "displayName": "Job Tracker",
+  "version": "0.1.0",
+  "description": "Skills for the Job Tracker desktop app (/scan, /match, /skills, /profile, /tailor, /prep) and the connection to its local MCP server.",
+  "author": { "name": "Marco Filippozzi" },
+  "license": "UNLICENSED",
+  "keywords": ["jobs", "job-search", "cv", "latex", "mcp"],
+  "userConfig": {
+    "token": {
+      "type": "string",
+      "title": "Job Tracker token",
+      "description": "The bearer token shown in the app's \"Connect your agent\" screen.",
+      "required": true,
+      "sensitive": true
+    },
+    "port": {
+      "type": "number",
+      "title": "Job Tracker port",
+      "description": "Port of the app's local server (\"Connect your agent\" screen). Default 47831.",
+      "default": 47831,
+      "min": 1,
+      "max": 65535
+    }
+  }
+}
