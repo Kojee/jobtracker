@@ -67,7 +67,7 @@ private struct Sidebar: View {
                 Section(section.rawValue) {
                     ForEach(SidebarItem.allCases.filter { $0.section == section }) { item in
                         Label(item.title, systemImage: item.systemImage)
-                            .badge(badge(for: item))
+                            .badge(Text(badgeText(for: item)))
                             .tag(item)
                     }
                 }
@@ -84,7 +84,13 @@ private struct Sidebar: View {
         }
     }
 
-    /// Counts from the stats, like the old top bar (Apply shows the queue length).
+    /// Counts from the stats, like the old top bar (Apply shows the queue length). A `Text` badge, because an
+    /// `Int` badge is formatted with the locale's thousands grouping ("2.043").
+    private func badgeText(for item: SidebarItem) -> String {
+        let n = badge(for: item)
+        return n == 0 ? "" : String(n)
+    }
+
     private func badge(for item: SidebarItem) -> Int {
         guard let stats = core.stats else { return 0 }
         switch item {

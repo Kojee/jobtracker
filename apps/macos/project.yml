@@ -23,6 +23,13 @@ targets:
       - path: Core/Generated/JobTrackerCore.swift
         optional: true
         group: Core
+      # Shipped inside the bundle so the Connect screen can point users at them.
+      - path: ../../plugin
+        type: folder
+        buildPhase: resources
+      - path: ../../extension
+        type: folder
+        buildPhase: resources
     dependencies:
       # Static library + JobTrackerCoreFFI module map, from scripts/build-core.sh (git-ignored).
       - framework: Core/JobTrackerCore.xcframework

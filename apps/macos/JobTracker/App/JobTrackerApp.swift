@@ -15,6 +15,7 @@ struct JobTrackerApp: App {
         .commands {
             SidebarCommands()
         }
+        SettingsScene(core: appDelegate.client)
     }
 }
 
@@ -27,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The unit-test host must not touch the user's data folder or bind the server port.
         guard !AppEnvironment.isRunningTests else { return }
         Task {
-            await client.bootstrap()
+            await client.bootstrap(startServer: AppSettings.launchServerAtStartup)
             DebugLaunchOptions.scheduleSnapshotIfRequested()
         }
     }

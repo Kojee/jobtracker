@@ -23,7 +23,7 @@ final class CoreClient: CoreProviding {
     }
 
     /// Open the core, start the server and load the first stats. Safe to call again after a failure (retry).
-    func bootstrap() async {
+    func bootstrap(startServer: Bool = true) async {
         guard core == nil else { return }
         openError = nil
         let dir = dataDirectory
@@ -37,12 +37,16 @@ final class CoreClient: CoreProviding {
             log.error("opening \(dir, privacy: .public) failed: \(String(describing: error), privacy: .public)")
             return
         }
-        do {
-            serverStatus = try await run { try $0.startServer() }
-        } catch {
-            // Most likely the port is taken (another instance, or the CLI's `serve`). The app still works.
-            lastError = AppError(kind: AppError(error).kind,
-                                 message: "The local server did not start: \(AppError(error).message)")
+        if startServer {
+            do {
+                serverStatus = try await run { try $0.startServer() }
+            } catch {
+                // Most likely the port is taken (another instance, or the CLI's `serve`). The app still works.
+                lastError = AppError(kind: AppError(error).kind,
+                                     message: "The local server did not start: \(AppError(error).message)")
+                await refreshServerStatus()
+            }
+        } else {
             await refreshServerStatus()
         }
         await refreshStats()
@@ -219,16 +223,23 @@ final class CoreClient: CoreProviding {
 
     // server
     func startServer() async throws -> ServerStatus {
-        try await run { try $0.startServer() }
+        let status = try await run { try $0.startServer() }
+        serverStatus = status
+        return status
     }
     func stopServer() async throws {
         try await run { try $0.stopServer() }
+        await refreshServerStatus()
     }
     func regenerateToken() async throws -> ServerStatus {
-        try await run { try $0.regenerateToken() }
+        let status = try await run { try $0.regenerateToken() }
+        serverStatus = status
+        return status
     }
     func setServerPort(port: UInt16) async throws -> ServerStatus {
-        try await run { try $0.setServerPort(port: port) }
+        let status = try await run { try $0.setServerPort(port: port) }
+        serverStatus = status
+        return status
     }
 
     // import
