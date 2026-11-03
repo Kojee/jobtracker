@@ -22,4 +22,5 @@ chrono = { workspace = true }
 # Wave 2 adds `rmcp` (official MCP Rust SDK, streamable HTTP transport) and the axum mount.
 
 [dev-dependencies]
+types = { workspace = true, features = ["test-support"] }
 tempfile = "3"
