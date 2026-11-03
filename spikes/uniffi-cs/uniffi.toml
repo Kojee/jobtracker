@@ -1,0 +1,9 @@
+# Spike-local override of core/crates/ffi/uniffi.toml [bindings.csharp]; proposed for the crate's file.
+[bindings.csharp]
+# Not "JobTracker.Core": that namespace collides with the `Core` class. Code in any JobTracker.* namespace (e.g. the
+# WinUI app's JobTracker.App) then resolves `Core` to the namespace (error CS0234 on `Core.Open`).
+namespace = "JobTrackerCore"
+cdylib_name = "jobtracker_ffi"
+# Default is `internal`, which forces the bindings into the same assembly as the WinUI app. `public` lets them
+# live in a JobTracker.Core class library that the app (and tests) reference.
+access_modifier = "public"

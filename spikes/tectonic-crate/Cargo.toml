@@ -1,0 +1,19 @@
+[package]
+name = "tectonic-spike"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Standalone: not part of the jobtracker workspace.
+[workspace]
+
+[dependencies]
+# default features = geturl-reqwest + serialization. external-harfbuzz is OFF (harfbuzz is vendored and built
+# from source by tectonic_bridge_harfbuzz); the other C deps come from Homebrew via pkg-config.
+tectonic = { version = "=0.16.9", default-features = false, features = ["geturl-reqwest"] }
+anyhow = "1"
+# Bundle types (network cache, dir, zip, ttb) live here; `tectonic` does not re-export them.
+tectonic_bundles = "0.4"
+
+[profile.release]
+strip = true

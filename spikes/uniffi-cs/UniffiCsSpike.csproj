@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Minimal console consumer of the UniFFI C# bindings. Run ./build.sh, then `dotnet run`. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Generated code trips a few nullable/unused warnings; they are not ours to fix. -->
+    <NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625;CS0168;CS0219</NoWarn>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Generated/*.cs (uniffi-bindgen-cs, see build.sh; kept out of git) is picked up by the default glob. -->
+    <!-- The native library next to the managed dll: DllImport("jobtracker_ffi") probes the app folder first.
+         macOS: libjobtracker_ffi.dylib. Windows: jobtracker_ffi.dll (runtimes/win-x64/native/ in a NuGet/MSIX). -->
+    <None Include="../../target/debug/libjobtracker_ffi.dylib" Condition="Exists('../../target/debug/libjobtracker_ffi.dylib')">
+      <Link>libjobtracker_ffi.dylib</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="../../target/debug/jobtracker_ffi.dll" Condition="Exists('../../target/debug/jobtracker_ffi.dll')">
+      <Link>jobtracker_ffi.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>
