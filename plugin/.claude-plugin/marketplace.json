@@ -1,0 +1,12 @@
+{
+  "name": "jobtracker",
+  "description": "Job Tracker plugin: skills and MCP connection for the local Job Tracker app.",
+  "owner": { "name": "Marco Filippozzi" },
+  "plugins": [
+    {
+      "name": "jobtracker",
+      "source": "./",
+      "description": "Skills for the Job Tracker desktop app and the connection to its local MCP server."
+    }
+  ]
+}

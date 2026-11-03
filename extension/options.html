@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Job Tracker options</title>
+<style>
+  body { font: 13px system-ui, sans-serif; margin: 0; padding: 16px; color: #1b1f24; min-width: 380px; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  input { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+  .muted { color: #6b7280; font-size: 12px; margin-top: 4px; }
+  button { margin-top: 14px; padding: 7px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font: inherit; cursor: pointer; }
+  button.secondary { background: #fff; color: #2563eb; margin-left: 6px; }
+  .msg { margin-top: 10px; min-height: 18px; white-space: pre-wrap; }
+  .ok { color: #166534; } .err { color: #991b1b; }
+</style></head>
+<body>
+  <label for="server">Server URL</label>
+  <input id="server" placeholder="http://127.0.0.1:47831" />
+  <div class="muted">The Job Tracker app's local server. Change it only if you changed the port in the app.</div>
+  <label for="token">Token</label>
+  <input id="token" type="password" autocomplete="off" placeholder="Paste the token from the app" />
+  <div class="muted">Shown in the app's "Connect your agent" screen.</div>
+  <button id="save">Save</button><button id="test" class="secondary">Test connection</button>
+  <div id="msg" class="msg"></div>
+  <script src="settings.js"></script>
+  <script src="options.js"></script>
+</body></html>

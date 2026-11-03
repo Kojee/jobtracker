@@ -1,0 +1,33 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font: 13px system-ui, sans-serif; width: 320px; margin: 0; padding: 12px; color: #1b1f24; }
+  button { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font: inherit; cursor: pointer; margin-top: 6px; }
+  button.secondary { background: #fff; color: #2563eb; }
+  button:disabled { opacity: .6; }
+  .msg { margin-top: 10px; min-height: 18px; white-space: pre-wrap; }
+  .ok { color: #166534; } .err { color: #991b1b; }
+  .muted { color: #6b7280; font-size: 12px; margin-top: 8px; }
+  input, select { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+  h3 { margin: 4px 0 6px; font-size: 13px; }
+  .match { padding: 8px; background: #f1f4f8; border-radius: 6px; }
+  hr { border: none; border-top: 1px solid #e3e6ea; margin: 12px 0; }
+  ul { margin: 4px 0 0; padding-left: 18px; }
+  .hint { padding: 8px; background: #fef3c7; color: #92400e; border-radius: 6px; margin-bottom: 8px; display: none; }
+  a { color: #2563eb; cursor: pointer; }
+</style></head>
+<body>
+  <div id="hint" class="hint">No token set. Copy it from the app's "Connect your agent" screen into the <a id="hintOptions">extension options</a>.</div>
+  <h3>Application</h3>
+  <div id="match" class="match">Looking up this page…</div>
+  <select id="pick" style="margin-top:6px; display:none"></select>
+  <button id="fill">Autofill this form</button>
+  <button id="applied" class="secondary">Mark as applied</button>
+  <div id="msg" class="msg"></div>
+  <hr>
+  <button id="capture" class="secondary">Capture this page for /scan</button>
+  <div class="muted"><a id="options">Server and token settings</a></div>
+  <script src="settings.js"></script>
+  <script src="fill.js"></script>
+  <script src="popup.js"></script>
+</body></html>
