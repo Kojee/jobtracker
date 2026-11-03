@@ -1,0 +1,177 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% set main text size and page size
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[10pt,a4paper]{article}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% set page margins
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\usepackage[top=0.4in,bottom=0.4in,left=0.5in,right=0.5in]{geometry}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% select font
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\usepackage{fontawesome}
+
+\usepackage[svgnames]{xcolor}
+\usepackage[default]{lato}
+\usepackage{tcolorbox}
+\newtcbox{\badge}[1][MediumSpringGreen]{
+  on line,
+  arc=2pt,
+  colback=#1!50!black,
+  colframe=#1!50!black,
+  fontupper=\color{white},
+  boxrule=1pt,
+  boxsep=0pt,
+  left=6pt,
+  right=6pt,
+  top=3pt,
+  bottom=2pt
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% font and input encoding
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% lists, links, section formatting
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+
+\raggedright
+\pagestyle{empty}
+
+% pdfLaTeX (Overleaf) and XeTeX (Tectonic) compatibility
+\ifdefined\pdfgentounicode
+  \input{glyphtounicode}
+  \pdfgentounicode=1
+\fi
+\ifdefined\XeTeXrevision
+  \usepackage{fontspec}
+  \setmainfont{Lato}[Extension=.ttf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+  \setsansfont{Lato}[Extension=.ttf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+\fi
+
+\titleformat{\section}{\bfseries\large\color{SeaGreen}}{}{0pt}{}
+[\vspace{1pt}\titlerule\vspace{-6.5pt}]
+\titlespacing*{\section}{0pt}{2pt}{10pt}
+
+\renewcommand\labelitemi{$\vcenter{\hbox{\small$\bullet$}}$}
+\setlist[itemize]{itemsep=-2pt, leftmargin=12pt}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% resume starts here
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% name
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% A made-up candidate: every name, company and number below is invented for the tests.
+\textcolor{SeaGreen}{\centerline{\Huge \href{https://example.com/alex-rivera}{Alex Rivera}}}
+
+\vspace{5pt}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% contact information
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\centerline{\faEnvelope \hspace{1mm} alex.rivera@example.com | \faPhone \hspace{1mm} +00 000 000 0000 | \faLinkedin \hspace{1mm} \href{https://example.com/alex-rivera}{Alex Rivera} | Blog: \href{https://example.com/blog}{example.com/blog}}
+
+\vspace{2pt}
+
+\centerline{Lisbon, Portugal --- EU citizen, open to relocation}
+
+\vspace{6pt}
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% experience section
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section*{Experience}
+\textbf{Senior software engineer,} \href{https://example.com/ledgerly}{Ledgerly} -- Lisbon, Portugal (Remote)\hfill 2023 -- Present \\
+\vspace{2pt}
+\badge{Python, Django, DRF, PostgreSQL, TypeScript, React, AWS, Docker, Terraform, Celery}\\
+\vspace{-7pt}
+\begin{itemize}
+  \item Leading the move of invoice reconciliation from nightly batch jobs to an \textbf{event-driven pipeline}, so customers see matched payments within minutes instead of the next morning, with replayable events for audits and debugging.
+  \item Building a shared rules engine for tax calculations across three countries, versioned per fiscal year and covered by golden tests generated from past filings.
+  \item Built the customer-facing export service producing accounting files in the formats local advisors import.
+  \item Cut the median API response time of the dashboard endpoints by \textbf{60\%} by adding read replicas, removing N+1 queries and caching the heaviest aggregates.
+  \item \textbf{Running monthly talks} on testing and \textbf{observability} for the engineering team.
+\end{itemize}
+
+\textbf{Fullstack developer,} \href{https://example.com/northwind}{Northwind Networks} -- Porto, Portugal \hfill 2021 -- 2023 \\
+\vspace{2pt}
+\badge{Python, Flask, PostgreSQL, Go, Vue, Kubernetes, Grafana, Redis}\\
+\vspace{-7pt}
+\begin{itemize}
+  \item Built the console for configuring the company's fleet of rural network routers from a browser, replacing on-site visits with \textbf{remote, audited changes} and a one-click rollback for every configuration.
+  \item Profiled and rewrote the slowest reporting queries with EXPLAIN ANALYZE and partial indexes, \textbf{cutting report generation from minutes to seconds}.
+\end{itemize}
+
+\textbf{Software engineer,} \href{https://example.com/castor}{Castor Machines} -- Braga, Portugal \hfill 2018 -- 2021 \\
+\vspace{2pt}
+\badge{C\#, .NET, Python, MS SQL Server, MongoDB, Azure Service Bus, RabbitMQ}\\
+\vspace{-7pt}
+\begin{itemize}
+  \item Built the service collecting configuration backups from machines at customer sites and restoring them in one step.
+  \item Replaced a manual documentation release done on a shared drive with a pipeline that builds, checks and publishes the manuals on every merge.
+  \item \textbf{Onboarded and mentored} two junior developers and a support engineer moving into development.
+\end{itemize}
+
+\textbf{Software developer,} \href{https://example.com/tessera}{Tessera Systems} -- Braga, Portugal \hfill 2016 -- 2018 \\
+\vspace{2pt}
+\badge{Delphi, PHP, JavaScript, FastReport, Oracle}\\
+\vspace{-7pt}
+\begin{itemize}
+  \item Built a shop-floor monitoring system tracking machine efficiency for a textile manufacturer; \textbf{served on-call} for it.
+\end{itemize}
+
+\vspace{2pt}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% contract work + education
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{minipage}[t]{0.58\textwidth}
+\section*{Contract work (alongside full-time roles)}
+\textbf{Software engineer,} Gridwise Labs -- Remote \hfill 2024 -- 2024\vspace{2pt}\\
+\badge{Python, Django}\vspace{-6pt}\\
+\begin{itemize}
+  \item Developed a web app showing wind farm operators forecasts of turbine faults and suggested maintenance windows.
+\end{itemize}
+\textbf{Software engineer,} Optica Vision -- Braga \hfill 2016 -- 2021\vspace{2pt}\\
+\badge{C\#, .NET Framework, WPF, Python, PyTorch}\vspace{-12pt}\\
+\begin{itemize}
+  \item Developed the software of a bottle inspection line: it compares each bottle against its reference model, detects defects with \textbf{YOLOv8}, and reports rejects to the operator in real time.
+\end{itemize}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.38\textwidth}
+\section*{Education}
+\badge{BSc in computer engineering - University of Example}\vspace{2pt}\\
+Coursework in Java
+
+\vspace{6pt}
+
+\section*{Languages}
+Portuguese - Native\\
+English - C1
+\end{minipage}%
+
+\end{document}
