@@ -14,4 +14,8 @@ types = { workspace = true }
 model = { workspace = true }
 regex = { workspace = true }
 chrono = { workspace = true }
+rusqlite = { workspace = true }
+serde_json = { workspace = true }
+# Page count of compiled PDFs (Tectonic writes PDF 1.5 with object streams, so a byte scan is not enough).
+lopdf = { version = "0.46", default-features = false }
 # Package 6 adds `tectonic` here after the package-9 spike settles the bundle strategy.
