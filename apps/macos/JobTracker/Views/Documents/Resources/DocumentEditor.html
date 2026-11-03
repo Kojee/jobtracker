@@ -1,0 +1,172 @@
+<!doctype html>
+<!--
+  Source editor of DocumentEditorView, hosted in a WKWebView by SourceEditorView.swift.
+
+  codemirror.bundle.js exposes CodeMirror 6 as the global `CM`. To rebuild it (in an empty folder):
+    npm install @codemirror/view@6 @codemirror/state@6 @codemirror/commands@6 @codemirror/language@6 \
+                @codemirror/search@6 @codemirror/legacy-modes@6 esbuild@0.24
+    # entry.js re-exports what this page uses (see the `CM.` names below), e.g.
+    #   export { EditorView, keymap, lineNumbers, ... , Decoration } from '@codemirror/view'
+    #   export { stex } from '@codemirror/legacy-modes/mode/stex'
+    #   export { tags } from '@lezer/highlight'
+    NODE_PATH=node_modules npx esbuild entry.js --bundle --minify --format=iife --global-name=CM --outfile=codemirror.bundle.js
+
+  Bridge (window.webkit.messageHandlers.editor):
+    JS -> Swift  {type: "ready"} | {type: "dirty", dirty} | {type: "cursor", line} | {type: "save"} | {type: "compile"}
+    Swift -> JS  editor.setText(text, latex)   new document, clean, history reset
+                 editor.getText()              current text
+                 editor.markSaved(text)        the saved text becomes the clean baseline
+                 editor.setErrorLines([n])     red background on those lines
+                 editor.goToLine(n)            select and scroll to line n, focus
+                 editor.focus()
+                 editor.replaceFirst(find, replacement)   one edit as if typed (undoable); false when not found
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; --bg: #ffffff; --gutter: #f5f5f7; --gutter-fg: #8e8e93; --border: #e5e5ea;
+          --active: rgba(0, 122, 255, .06); --error: rgba(255, 59, 48, .16); --sel: rgba(0, 122, 255, .22); }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1e1e1e; --gutter: #252526; --gutter-fg: #6e6e73; --border: #38383a;
+            --active: rgba(255, 255, 255, .05); --error: rgba(255, 69, 58, .24); --sel: rgba(10, 132, 255, .35); }
+  }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); }
+  #host { height: 100%; }
+  .cm-editor { height: 100%; background: var(--bg); }
+  .cm-editor.cm-focused { outline: none; }
+  .cm-scroller { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.5; }
+  .cm-gutters { background: var(--gutter); color: var(--gutter-fg); border-right: 1px solid var(--border); }
+  .cm-activeLine { background: var(--active); }
+  .cm-activeLineGutter { background: var(--active); }
+  .cm-error-line { background: var(--error) !important; }
+  .cm-selectionBackground, .cm-focused .cm-selectionBackground { background: var(--sel) !important; }
+  .cm-panels { background: var(--gutter); border-color: var(--border); }
+  .cm-content { padding: 6px 0; }
+  .cm-line { padding: 0 10px 0 6px; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<script src="codemirror.bundle.js"></script>
+<script>
+(function () {
+  const post = (msg) => { try { window.webkit.messageHandlers.editor.postMessage(msg) } catch (e) { /* not hosted */ } }
+  const t = CM.tags
+  const light = CM.HighlightStyle.define([
+    { tag: t.tagName, color: '#0b54b8' },
+    { tag: t.keyword, color: '#a626a4' },
+    { tag: t.atom, color: '#b45309' },
+    { tag: [t.string, t.special(t.string)], color: '#15803d' },
+    { tag: t.number, color: '#b45309' },
+    { tag: t.comment, color: '#8e8e93', fontStyle: 'italic' },
+    { tag: t.bracket, color: '#6b7280' },
+    { tag: [t.variableName, t.special(t.variableName)], color: '#0e7490' },
+    { tag: t.invalid, color: '#dc2626' },
+  ])
+  const dark = CM.HighlightStyle.define([
+    { tag: t.tagName, color: '#6cb6ff' },
+    { tag: t.keyword, color: '#d2a8ff' },
+    { tag: t.atom, color: '#f0b072' },
+    { tag: [t.string, t.special(t.string)], color: '#7ee787' },
+    { tag: t.number, color: '#f0b072' },
+    { tag: t.comment, color: '#7d8590', fontStyle: 'italic' },
+    { tag: t.bracket, color: '#9ca3af' },
+    { tag: [t.variableName, t.special(t.variableName)], color: '#56d4dd' },
+    { tag: t.invalid, color: '#ff7b72' },
+  ])
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  const themeSlot = new CM.Compartment()
+  const themeExt = () => [CM.syntaxHighlighting(media.matches ? dark : light), CM.EditorView.theme({}, { dark: media.matches })]
+
+  // Red background on lines with compile errors.
+  const setErrors = CM.StateEffect.define()
+  const errorLine = CM.Decoration.line({ class: 'cm-error-line' })
+  const errorField = CM.StateField.define({
+    create: () => CM.Decoration.none,
+    update(deco, tr) {
+      deco = deco.map(tr.changes)
+      for (const e of tr.effects) if (e.is(setErrors)) deco = e.value
+      return deco
+    },
+    provide: (f) => CM.EditorView.decorations.from(f),
+  })
+
+  let baseline = ''
+  let lastDirty = null
+  let lastLine = null
+  let dirtyTimer = null
+  const reportDirty = () => {
+    clearTimeout(dirtyTimer)
+    dirtyTimer = setTimeout(() => {
+      const dirty = view.state.doc.toString() !== baseline
+      if (dirty !== lastDirty) { lastDirty = dirty; post({ type: 'dirty', dirty }) }
+    }, 120)
+  }
+
+  const extensions = (latex) => [
+    CM.lineNumbers(), CM.highlightActiveLineGutter(), CM.highlightActiveLine(), CM.drawSelection(),
+    CM.history(), CM.bracketMatching(), CM.search({ top: true }), CM.highlightSelectionMatches(),
+    CM.EditorView.lineWrapping,
+    themeSlot.of(themeExt()),
+    ...(latex ? [CM.StreamLanguage.define(CM.stex)] : []),
+    CM.keymap.of([
+      { key: 'Mod-s', preventDefault: true, run: () => { post({ type: 'save' }); return true } },
+      { key: 'Mod-b', preventDefault: true, run: () => { post({ type: 'compile' }); return true } },
+      CM.indentWithTab, ...CM.searchKeymap, ...CM.defaultKeymap, ...CM.historyKeymap,
+    ]),
+    CM.EditorView.updateListener.of((u) => {
+      if (u.docChanged) reportDirty()
+      if (u.selectionSet || u.docChanged) {
+        const line = u.state.doc.lineAt(u.state.selection.main.head).number
+        if (line !== lastLine) { lastLine = line; post({ type: 'cursor', line }) }
+      }
+    }),
+    errorField,
+  ]
+
+  const view = new CM.EditorView({ parent: document.getElementById('host'),
+    state: CM.EditorState.create({ doc: '', extensions: extensions(true) }) })
+  media.addEventListener('change', () => view.dispatch({ effects: themeSlot.reconfigure(themeExt()) }))
+
+  window.editor = {
+    setText(text, latex) {
+      baseline = text
+      view.setState(CM.EditorState.create({ doc: text, extensions: extensions(latex !== false) }))
+      lastDirty = false
+      post({ type: 'dirty', dirty: false })
+    },
+    getText() { return view.state.doc.toString() },
+    markSaved(text) {
+      baseline = typeof text === 'string' ? text : view.state.doc.toString()
+      lastDirty = null
+      reportDirty()
+    },
+    setErrorLines(lines) {
+      const doc = view.state.doc
+      const ranges = [...new Set(lines || [])].filter((n) => n >= 1 && n <= doc.lines).sort((a, b) => a - b)
+        .map((n) => errorLine.range(doc.line(n).from))
+      view.dispatch({ effects: setErrors.of(CM.Decoration.set(ranges)) })
+    },
+    goToLine(n) {
+      if (!n) return
+      const doc = view.state.doc
+      const line = doc.line(Math.min(Math.max(1, n), doc.lines))
+      view.dispatch({ selection: { anchor: line.from, head: line.to },
+                      effects: CM.EditorView.scrollIntoView(line.from, { y: 'center' }) })
+      view.focus()
+    },
+    focus() { view.focus() },
+    replaceFirst(find, replacement) {
+      const at = view.state.doc.toString().indexOf(find)
+      if (at < 0) return false
+      view.dispatch({ changes: { from: at, to: at + find.length, insert: replacement } })
+      return true
+    },
+  }
+  post({ type: 'ready' })
+})()
+</script>
+</body>
+</html>
