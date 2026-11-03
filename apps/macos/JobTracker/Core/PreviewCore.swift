@@ -160,8 +160,12 @@ final class PreviewCore: CoreProviding {
 
     // MARK: scans and captures
     func listScanRuns(limit: UInt32) async throws -> [ScanRunRow] { Array(Fixtures.scanRuns.prefix(Int(limit))) }
-    func listSnapshots(runId: Int64?, status: String?) async throws -> [SnapshotRow] { [] }
-    func listCaptures(status: String?) async throws -> [CaptureRow] { [] }
+    func listSnapshots(runId: Int64?, status: String?) async throws -> [SnapshotRow] {
+        Fixtures.snapshots.filter { (runId == nil || $0.runId == runId) && (status == nil || $0.status == status) }
+    }
+    func listCaptures(status: String?) async throws -> [CaptureRow] {
+        Fixtures.captures.filter { status == nil || $0.status == status }
+    }
     func deleteCapture(id: Int64) async throws {}
 
     // MARK: server
@@ -254,15 +258,21 @@ enum Fixtures {
         status: "ok", errorsJson: "[]", pageCount: 1, compiledAt: now, pdfPath: nil, updatedAt: now)
 
     static let skills = SkillsSummary(positionsAnalysed: 4, goodFitPositions: 3, goodFitScore: 70, skills: [
-        SkillRow(id: 1, name: "Rust", category: "language", aliases: [], level: "proficient", levelSetByUser: true,
+        SkillRow(id: 1, name: "Rust", category: "language", aliases: [], level: "known", levelSetByUser: true,
                  positions: 3, required: 2, goodFit: 2),
-        SkillRow(id: 2, name: "Kubernetes", category: "infrastructure", aliases: ["k8s"], level: "none",
+        SkillRow(id: 2, name: "Kubernetes", category: "infra", aliases: ["k8s"], level: "unknown",
                  levelSetByUser: false, positions: 2, required: 1, goodFit: 2),
+        SkillRow(id: 3, name: "Terraform", category: "infra", aliases: [], level: "learning", levelSetByUser: true,
+                 positions: 2, required: 0, goodFit: 1),
+        SkillRow(id: 4, name: "PyTorch", category: "ai_ml", aliases: ["torch"], level: "unknown",
+                 levelSetByUser: false, positions: 1, required: 1, goodFit: 1),
     ])
 
     static let scanRuns: [ScanRunRow] = [
         ScanRunRow(id: 12, startedAt: "2026-11-03T07:00:00.000000Z", finishedAt: "2026-11-03T07:04:31.000000Z",
-                   summaryJson: "{}"),
+                   summaryJson: #"{"companies":84,"auto":61,"needs_review":19,"errors":4,"new_positions_auto":7}"#),
+        ScanRunRow(id: 11, startedAt: "2026-11-02T07:00:00.000000Z", finishedAt: "2026-11-02T07:05:02.000000Z",
+                   summaryJson: #"{"companies":84,"auto":60,"needs_review":20,"errors":4,"new_positions_auto":2}"#),
     ]
 
     static let serverStatus = ServerStatus(running: true, port: 47831, token: "preview-token",
@@ -286,4 +296,24 @@ enum Fixtures {
                       CoreStats.LastScan(id: $0.id, startedAt: $0.startedAt, finishedAt: $0.finishedAt)
                   })
     }
+
+    // Package 20 (Companies, Scans, Skills).
+    static let snapshots: [SnapshotRow] = [
+        SnapshotRow(id: 301, runId: 12, companyId: 1, companyName: "Anthropic", adapter: "greenhouse", status: "auto",
+                    error: "", jobsFound: 412, jobsKept: 38, jobsNew: 2, createdAt: "2026-11-03T07:01:12.000000Z"),
+        SnapshotRow(id: 302, runId: 12, companyId: 2, companyName: "Mistral AI", adapter: "lever", status: "auto",
+                    error: "", jobsFound: 96, jobsKept: 11, jobsNew: 1, createdAt: "2026-11-03T07:01:40.000000Z"),
+        SnapshotRow(id: 303, runId: 12, companyId: 3, companyName: "Ecosia", adapter: "", status: "needs_review",
+                    error: "", jobsFound: 0, jobsKept: 0, jobsNew: 0, createdAt: "2026-11-03T07:02:05.000000Z"),
+        SnapshotRow(id: 304, runId: 12, companyId: 3, companyName: "Ecosia", adapter: "", status: "error",
+                    error: "HTTP 403 from https://jobs.ecosia.org (Cloudflare challenge)", jobsFound: 0, jobsKept: 0,
+                    jobsNew: 0, createdAt: "2026-11-03T07:02:06.000000Z"),
+    ]
+
+    static let captures: [CaptureRow] = [
+        CaptureRow(id: 41, url: "https://jobs.ecosia.org/o/senior-backend-engineer", title: "Senior Backend Engineer",
+                   status: "pending", note: "", companyName: "Ecosia", createdAt: "2026-11-02T18:22:10.000000Z"),
+        CaptureRow(id: 42, url: "https://www.linkedin.com/jobs/view/4012345678", title: "", status: "pending",
+                   note: "", companyName: nil, createdAt: "2026-11-03T08:40:00.000000Z"),
+    ]
 }
