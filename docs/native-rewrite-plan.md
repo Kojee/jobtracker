@@ -174,8 +174,12 @@ both apps are in daily use.
 - **UniFFI for C#** is third-party. Package 9 proves it or the Windows app falls back to the local HTTP API.
 - **Workday, Oracle HCM, Eightfold** have the fewest fixtures and change often. Package 4 records extra fixtures.
 - **Agents without prompt support.** The plugin covers Claude Code; others get tools and a docs page.
-- **Dropped Playwright sites.** Klarna and Domyn come back via Deel, Transluce via Gem; Ecosia, Hashicorp, Indeed
-  and Nice stay unscrapable as today.
+- **Dropped Playwright sites.** Transluce comes back via Gem. Klarna and Domyn have a working Deel adapter, but
+  jobs.deel.com sits behind Cloudflare, which 403s the Rust HTTP client by TLS fingerprint (curl and Python
+  requests pass; headers, HTTP/1.1 and the platform TLS stack made no difference). Wave 1 finding. Options for
+  wave 2: a Chrome-impersonating client (`wreq`/`rquest`, BoringSSL-based, heavy build) behind the same
+  `HttpClient` trait, or route such sites through the extension. Ecosia, Hashicorp, Indeed and Nice stay
+  unscrapable as today.
 
 ## Not in scope
 

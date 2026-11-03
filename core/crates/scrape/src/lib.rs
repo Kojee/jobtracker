@@ -37,7 +37,10 @@ impl ReqwestClient {
             .default_headers(client::browser_headers())
             .timeout(std::time::Duration::from_secs(types::http::TIMEOUT_SECS))
             .gzip(true)
+            .deflate(true)
             .cookie_store(true)
+            // Cloudflare fingerprints HTTP/2 clients; Python requests (HTTP/1.1) passed where h2 got 403.
+            .http1_only()
             .redirect(reqwest::redirect::Policy::limited(10))
             .build()
             .map_err(|e| types::Error::Other(e.to_string()))?;
