@@ -229,10 +229,10 @@ private struct ScorePill: View {
     detail.prepAnswersJson = #"[{"question": "Why us?", "answer": "Because agents."}]"#
     let docs = [
         DocumentRow(id: 10, kind: "cv", positionId: row.id, isBase: false, source: "", status: "ok", errorsJson: "[]",
-                    pageCount: 2, compiledAt: Fixtures.now, pdfPath: "/tmp/cv.pdf", updatedAt: Fixtures.now),
+                    pageCount: 2, compiledAt: Fixtures.now, pdfPath: "/tmp/cv.pdf", sent: false, updatedAt: Fixtures.now),
         DocumentRow(id: 11, kind: "cover_letter", positionId: row.id, isBase: false, source: "Dear team,",
                     status: "error", errorsJson: "[]", pageCount: nil, compiledAt: nil, pdfPath: nil,
-                    updatedAt: Fixtures.now),
+                    sent: false, updatedAt: Fixtures.now),
     ]
     return ApplyCard(row: row, detail: detail, documents: docs, isSelected: true, isBusy: false)
         .padding()
