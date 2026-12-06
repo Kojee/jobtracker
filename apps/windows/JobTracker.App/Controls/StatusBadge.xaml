@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="JobTracker.UI.Controls.StatusBadge"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    VerticalAlignment="Center"
+    HorizontalAlignment="Left"
+    IsTabStop="False">
+    <Border
+        x:Name="Plate"
+        Padding="6,2"
+        CornerRadius="{StaticResource BadgeCornerRadius}"
+        Background="{ThemeResource ToneMutedBackgroundBrush}">
+        <TextBlock
+            x:Name="LabelText"
+            Style="{StaticResource CaptionTextBlockStyle}"
+            FontWeight="SemiBold"
+            Foreground="{ThemeResource ToneMutedForegroundBrush}" />
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="Tones">
+                <VisualState x:Name="Muted" />
+                <VisualState x:Name="Info">
+                    <VisualState.Setters>
+                        <Setter Target="Plate.Background" Value="{ThemeResource ToneInfoBackgroundBrush}" />
+                        <Setter Target="LabelText.Foreground" Value="{ThemeResource ToneInfoForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Progress">
+                    <VisualState.Setters>
+                        <Setter Target="Plate.Background" Value="{ThemeResource ToneProgressBackgroundBrush}" />
+                        <Setter Target="LabelText.Foreground" Value="{ThemeResource ToneProgressForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Positive">
+                    <VisualState.Setters>
+                        <Setter Target="Plate.Background" Value="{ThemeResource TonePositiveBackgroundBrush}" />
+                        <Setter Target="LabelText.Foreground" Value="{ThemeResource TonePositiveForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Attention">
+                    <VisualState.Setters>
+                        <Setter Target="Plate.Background" Value="{ThemeResource ToneAttentionBackgroundBrush}" />
+                        <Setter Target="LabelText.Foreground" Value="{ThemeResource ToneAttentionForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Highlight">
+                    <VisualState.Setters>
+                        <Setter Target="Plate.Background" Value="{ThemeResource ToneHighlightBackgroundBrush}" />
+                        <Setter Target="LabelText.Foreground" Value="{ThemeResource ToneHighlightForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Negative">
+                    <VisualState.Setters>
+                        <Setter Target="Plate.Background" Value="{ThemeResource ToneNegativeBackgroundBrush}" />
+                        <Setter Target="LabelText.Foreground" Value="{ThemeResource ToneNegativeForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+    </Border>
+</UserControl>

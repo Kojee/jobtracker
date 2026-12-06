@@ -1,0 +1,90 @@
+name: windows
+# The Windows app can only be built on Windows (the WinUI XAML compiler): this is where it is compiled, tested,
+# started once per page for screenshots, and packaged.
+on:
+  push:
+    branches: [main, "wave4/**"]
+    paths-ignore: ["apps/macos/**", "**.md"]
+  pull_request:
+    paths-ignore: ["apps/macos/**", "**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  UNIFFI_BINDGEN_CS_TAG: "v0.9.2+v0.28.3"
+
+jobs:
+  core:
+    name: Rust core tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: "win-test" }
+      - run: cargo test --workspace
+
+  app:
+    name: App (build, test, screenshots, package)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: "win-release" }
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: apps/windows/global.json }
+
+      - name: Cache uniffi-bindgen-cs
+        uses: actions/cache@v4
+        with:
+          path: apps/windows/.tools
+          key: uniffi-bindgen-cs-${{ runner.os }}-${{ env.UNIFFI_BINDGEN_CS_TAG }}
+
+      - name: Build the Rust core and generate the C# bindings
+        run: apps/windows/scripts/build-core.ps1 -Arch x64 -Configuration Release
+
+      - name: View model tests (against the real core)
+        run: dotnet test apps/windows/JobTracker.ViewModels.Tests -c Release --logger "trx;LogFileName=tests.trx" --results-directory out/tests
+
+      - name: Build the app (unpackaged)
+        run: >
+          dotnet build apps/windows/JobTracker.App -c Release -p:Platform=x64
+          -p:WindowsPackageType=None -bl:out/logs/app-build.binlog
+
+      - name: Demo data
+        shell: pwsh
+        run: |
+          $cli = 'apps/windows/Core/native/win-x64/jobtracker.exe'
+          New-Item -ItemType Directory -Force out/demo-data | Out-Null
+          & $cli --data-dir out/demo-data seed-demo
+          if ($LASTEXITCODE -ne 0) { Write-Warning 'seed-demo is not available: screenshots will show an empty data folder'; $global:LASTEXITCODE = 0 }
+          & $cli --data-dir out/demo-data status
+
+      - name: Screenshots of every page
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem apps/windows/JobTracker.App/bin -Recurse -Filter JobTracker.exe | Select-Object -First 1
+          if (-not $exe) { throw 'JobTracker.exe was not built' }
+          apps/windows/scripts/snapshots.ps1 -Exe $exe.FullName -DataDir (Resolve-Path out/demo-data).Path -OutDir out/screenshots
+
+      - name: Upload screenshots, logs and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-app-output
+          path: |
+            out/screenshots
+            out/tests
+            out/logs
+          retention-days: 14

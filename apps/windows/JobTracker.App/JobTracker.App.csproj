@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The WinUI 3 app: XAML pages over JobTracker.ViewModels. Builds on Windows only (the XAML compiler). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RootNamespace>JobTracker.UI</RootNamespace>
+    <AssemblyName>JobTracker</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <PublishProfile Condition="Exists('Properties\PublishProfiles\win-$(Platform).pubxml')">win-$(Platform).pubxml</PublishProfile>
+    <UseWinUI>true</UseWinUI>
+    <WinUISDKReferences>false</WinUISDKReferences>
+    <!-- Our own Main (Program.cs): single instance per data folder. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- One self-contained package: no .NET or Windows App Runtime to install first. -->
+    <SelfContained>true</SelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Reflection-based JSON and the UniFFI bindings are not trim-safe. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <!-- Packaged (MSIX) by default; `-p:WindowsPackageType=None` gives a plain folder with JobTracker.exe (CI smoke runs). -->
+  <PropertyGroup Condition="'$(WindowsPackageType)' != 'None'">
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <AppxPackageSigningEnabled Condition="'$(AppxPackageSigningEnabled)' == ''">false</AppxPackageSigningEnabled>
+    <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
+    <AppxBundle>Never</AppxBundle>
+    <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(WindowsPackageType)' == 'None'">
+    <EnableMsixTooling>false</EnableMsixTooling>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <ProjectReference Include="..\JobTracker.ViewModels\JobTracker.ViewModels.csproj" />
+    <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(WindowsPackageType)' != 'None'">
+    <ProjectCapability Include="Msix" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\**\*.png" />
+    <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The Rust core for the target architecture (scripts\build-core.ps1), next to JobTracker.exe. -->
+  <PropertyGroup>
+    <CoreNativeDir>$(CoreDir)native\$(RuntimeIdentifier)\</CoreNativeDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(CoreNativeDir)jobtracker_ffi.dll" Link="jobtracker_ffi.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- Optional sidecars, staged by scripts\fetch-tectonic.ps1: the LaTeX engine and a pre-filled package cache. -->
+    <Content Include="$(CoreDir)tectonic\$(RuntimeIdentifier)\**\*" Link="tectonic\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- The Claude Code plugin, so "Connect" can point an agent at a folder that ships with the app. -->
+    <Content Include="..\..\..\plugin\**\*" Link="plugin\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <Target Name="CheckCoreNative" BeforeTargets="CoreCompile" Condition="!Exists('$(CoreNativeDir)jobtracker_ffi.dll')">
+    <Error Text="The Rust core for $(RuntimeIdentifier) is missing ($(CoreNativeDir)jobtracker_ffi.dll). Run apps\windows\scripts\build-core.ps1 first." />
+  </Target>
+</Project>
