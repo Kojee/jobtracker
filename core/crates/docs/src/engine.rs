@@ -97,15 +97,22 @@ impl Engine for TectonicCli {
             });
         };
         let file_name = main_tex.file_name().unwrap_or(main_tex.as_os_str());
-        let spawned = Command::new(program)
+        let mut command = Command::new(program);
+        command
             .args(["-X", "compile"])
             .arg(file_name)
             .args(["--untrusted", "--keep-logs"])
             .current_dir(work_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn();
+            .stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // CREATE_NO_WINDOW: a GUI app starting a console program would otherwise flash a console window.
+            command.creation_flags(0x0800_0000);
+        }
+        let spawned = command.spawn();
         let mut child = match spawned {
             Ok(c) => c,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {

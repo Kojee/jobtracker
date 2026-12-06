@@ -64,6 +64,9 @@
     <Content Include="$(CoreNativeDir)jobtracker_ffi.dll" Link="jobtracker_ffi.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <!-- Optional sidecars, staged by scripts\fetch-tectonic.ps1: the LaTeX engine and a pre-filled package cache. -->
     <Content Include="$(CoreDir)tectonic\$(RuntimeIdentifier)\**\*" Link="tectonic\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- Pages shown in WebView2 (the document editor). The CodeMirror bundle is the macOS app's: one copy in the repo. -->
+    <Content Include="Web\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\macos\JobTracker\Views\Documents\Resources\codemirror.bundle.js" Link="Web\codemirror.bundle.js" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <!-- The Claude Code plugin, so "Connect" can point an agent at a folder that ships with the app. -->
     <Content Include="..\..\..\plugin\**\*" Link="plugin\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>

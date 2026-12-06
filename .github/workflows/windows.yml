@@ -57,6 +57,15 @@ jobs:
       - name: View model tests (against the real core)
         run: dotnet test apps/windows/JobTracker.ViewModels.Tests -c Release --logger "trx;LogFileName=tests.trx" --results-directory out/tests
 
+      - name: Cache the bundled LaTeX engine
+        uses: actions/cache@v4
+        with:
+          path: apps/windows/Core/tectonic
+          key: tectonic-${{ runner.os }}-${{ hashFiles('apps/windows/scripts/fetch-tectonic.ps1', 'apps/windows/scripts/tectonic-seed*.tex') }}
+
+      - name: Stage Tectonic and its package cache
+        run: apps/windows/scripts/fetch-tectonic.ps1 -Arch x64
+
       - name: Build the app (unpackaged)
         run: >
           dotnet build apps/windows/JobTracker.App -c Release -p:Platform=x64
@@ -78,6 +87,27 @@ jobs:
           if (-not $exe) { throw 'JobTracker.exe was not built' }
           apps/windows/scripts/snapshots.ps1 -Exe $exe.FullName -DataDir (Resolve-Path out/demo-data).Path -OutDir out/screenshots
 
+      - name: Package (MSIX, self-signed)
+        run: apps/windows/scripts/package.ps1 -Arch x64 -SelfSigned -OutDir out/package
+
+      - name: Install the package and test the installed app
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem out/package -Filter *.msix | Select-Object -First 1
+          apps/windows/scripts/test-package.ps1 -Msix $msix.FullName -Certificate out/package/JobTracker.cer -OutDir out/screenshots
+
+      - name: Upload the package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JobTracker-msix
+          path: |
+            out/package/*.msix
+            out/package/*.cer
+            out/package/*.appinstaller
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload screenshots, logs and test results
         if: always()
         uses: actions/upload-artifact@v4
@@ -87,4 +117,5 @@ jobs:
             out/screenshots
             out/tests
             out/logs
+            out/package/*.binlog
           retention-days: 14

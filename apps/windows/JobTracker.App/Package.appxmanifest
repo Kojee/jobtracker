@@ -50,7 +50,7 @@
       </uap:VisualElements>
       <Extensions>
         <!-- `jobtracker-app.exe` on PATH starts the packaged app with arguments (see LaunchOptions). -->
-        <uap5:Extension Category="windows.appExecutionAlias">
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
           <uap5:AppExecutionAlias>
             <uap5:ExecutionAlias Alias="jobtracker-app.exe" />
           </uap5:AppExecutionAlias>

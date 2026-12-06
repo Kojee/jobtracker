@@ -1,0 +1,32 @@
+% Compiled once at packaging time (scripts/fetch-tectonic.ps1) to fill the Tectonic cache that ships with the app,
+% so a first compile works offline and fast. It loads the packages CVs and cover letters commonly use; anything
+% else is downloaded by Tectonic the first time a document asks for it.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multicol}
+\usepackage{parskip}
+\usepackage{fancyhdr}
+\usepackage{ragged2e}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\begin{document}
+\section*{Alex Example}
+\href{mailto:alex@example.com}{alex@example.com} \quad \textbf{Bold} \textit{italic} \texttt{mono} \textsc{caps}
+\begin{itemize}[leftmargin=*]
+  \item An item with math $a^2 + b^2 = c^2$ and symbols \& \% \$.
+\end{itemize}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+  2024--now & A row \\
+\end{tabularx}
+\end{document}

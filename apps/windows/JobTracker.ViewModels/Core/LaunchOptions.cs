@@ -22,6 +22,11 @@ public sealed record LaunchOptions
     public bool NoServer { get; init; }
     /// <summary>Open the editor of this document id at launch (development aid, like <c>--section</c>).</summary>
     public long? Document { get; init; }
+    /// <summary>
+    /// Page-specific: a sub-state to show right after the page loads, so a script can screenshot it
+    /// (<c>--detail</c> / <c>JOBTRACKER_DETAIL</c>). Each page documents its values; unknown values are ignored.
+    /// </summary>
+    public string? Detail { get; init; }
 
     public static LaunchOptions Parse(IReadOnlyList<string> args, Func<string, string?>? environment = null)
     {
@@ -54,6 +59,7 @@ public sealed record LaunchOptions
             QuitAfterSnapshot = flags.Contains("quit") || Env("JOBTRACKER_SNAPSHOT_QUIT") == "1",
             NoServer = flags.Contains("no-server") || Env("JOBTRACKER_NO_SERVER") == "1",
             Document = long.TryParse(document, out var id) ? id : null,
+            Detail = Value("detail", "JOBTRACKER_DETAIL"),
         };
     }
 }
