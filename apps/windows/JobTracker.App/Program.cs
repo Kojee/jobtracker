@@ -30,7 +30,7 @@ public static class Program
             AppLog.Error("single-instance check failed", e);
         }
 
-        Application.Start(_ =>
+        Application.Start(p =>
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);

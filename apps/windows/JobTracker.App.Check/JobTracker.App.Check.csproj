@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Not the app: a type-check of the app's C# on machines that cannot run the WinUI XAML compiler (macOS, Linux).
+       scripts/check-app.sh writes stand-ins for what the XAML compiler would generate (obj/xaml/*.g.cs: named
+       elements, InitializeComponent, and one expression per x:Bind path, element type and property used in XAML)
+       and compiles them with the app's sources against the real WinUI assemblies. Nothing here ships. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>JobTracker.UI</RootNamespace>
+    <AssemblyName>JobTracker.App.Check</AssemblyName>
+    <UseWinUI>true</UseWinUI>
+    <WinUISDKReferences>false</WinUISDKReferences>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <ProjectReference Include="..\JobTracker.ViewModels\JobTracker.ViewModels.csproj" />
+    <Compile Include="..\JobTracker.App\**\*.cs" Exclude="..\JobTracker.App\bin\**;..\JobTracker.App\obj\**" LinkBase="App" />
+    <Compile Include="obj\xaml\*.g.cs" />
+  </ItemGroup>
+</Project>
