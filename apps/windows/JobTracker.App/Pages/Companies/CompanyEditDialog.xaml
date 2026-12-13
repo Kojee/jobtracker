@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Add or edit a company. The primary button saves; on failure the dialog stays open with the message. -->
+<ContentDialog
+    x:Class="JobTracker.UI.Pages.CompanyEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    Title="{x:Bind Form.Title}"
+    PrimaryButtonText="{x:Bind Form.PrimaryLabel}"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="{x:Bind Form.CanSave, Mode=OneWay}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+        <StackPanel Width="460" Spacing="{StaticResource SpacingM}">
+            <InfoBar
+                Severity="Error"
+                IsClosable="False"
+                Title="Could not save"
+                IsOpen="{x:Bind Form.HasError, Mode=OneWay}"
+                Message="{x:Bind Form.ErrorText, Mode=OneWay}" />
+
+            <StackPanel Spacing="{StaticResource SpacingXs}">
+                <TextBox
+                    x:Name="NameBox"
+                    Header="Name"
+                    PlaceholderText="Company name"
+                    Text="{x:Bind Form.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    IsEnabled="{x:Bind Form.IsEnabled, Mode=OneWay}" />
+                <TextBlock
+                    Text="{x:Bind Form.NameError, Mode=OneWay}"
+                    Visibility="{x:Bind Form.HasNameError, Mode=OneWay}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+            </StackPanel>
+
+            <StackPanel Spacing="{StaticResource SpacingXs}">
+                <TextBox
+                    Header="Careers URL"
+                    PlaceholderText="https://jobs.example.com (job listing page)"
+                    InputScope="Url"
+                    Text="{x:Bind Form.CareersUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    IsEnabled="{x:Bind Form.IsEnabled, Mode=OneWay}" />
+                <TextBlock
+                    Text="{x:Bind Form.CareersUrlError, Mode=OneWay}"
+                    Visibility="{x:Bind Form.HasCareersUrlError, Mode=OneWay}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+            </StackPanel>
+
+            <StackPanel Spacing="{StaticResource SpacingXs}">
+                <TextBox
+                    Header="Website"
+                    PlaceholderText="https://example.com"
+                    InputScope="Url"
+                    Text="{x:Bind Form.Website, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    IsEnabled="{x:Bind Form.IsEnabled, Mode=OneWay}" />
+                <TextBlock
+                    Text="{x:Bind Form.WebsiteError, Mode=OneWay}"
+                    Visibility="{x:Bind Form.HasWebsiteError, Mode=OneWay}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+            </StackPanel>
+
+            <ComboBox
+                Header="Scrape status"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind Form.StatusLabels}"
+                SelectedIndex="{x:Bind Form.StatusIndex, Mode=TwoWay}"
+                Visibility="{x:Bind Form.IsEditing}"
+                IsEnabled="{x:Bind Form.IsEnabled, Mode=OneWay}" />
+
+            <TextBox
+                Header="Notes"
+                PlaceholderText="Anything to remember about this company"
+                AcceptsReturn="True"
+                TextWrapping="Wrap"
+                MinHeight="72"
+                MaxHeight="160"
+                Text="{x:Bind Form.Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                Visibility="{x:Bind Form.IsEditing}"
+                IsEnabled="{x:Bind Form.IsEnabled, Mode=OneWay}" />
+
+            <TextBlock
+                Text="{x:Bind Form.Hint}"
+                Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                TextWrapping="Wrap" />
+
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind Form.IsSaving, Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Summary tile: a label, a number (coloured by Tone; Muted = plain text) and an optional detail line.
+     Used by the Scans and Skills pages (macOS SourcesMetricTile). -->
+<UserControl
+    x:Class="JobTracker.UI.Pages.ScanMetricTile"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+    <Border x:Name="Card" Style="{StaticResource CardBorderStyle}" Padding="12,8,12,8">
+        <StackPanel Spacing="{StaticResource SpacingXxs}">
+            <TextBlock
+                x:Name="LabelText"
+                Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap" />
+            <TextBlock
+                x:Name="ValueText"
+                FontSize="22"
+                FontWeight="SemiBold"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            <TextBlock
+                x:Name="DetailText"
+                Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap"
+                Visibility="Collapsed" />
+        </StackPanel>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="Tones">
+                <VisualState x:Name="Muted" />
+                <VisualState x:Name="Info">
+                    <VisualState.Setters>
+                        <Setter Target="ValueText.Foreground" Value="{ThemeResource ToneInfoForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Progress">
+                    <VisualState.Setters>
+                        <Setter Target="ValueText.Foreground" Value="{ThemeResource ToneProgressForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Positive">
+                    <VisualState.Setters>
+                        <Setter Target="ValueText.Foreground" Value="{ThemeResource TonePositiveForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Attention">
+                    <VisualState.Setters>
+                        <Setter Target="ValueText.Foreground" Value="{ThemeResource ToneAttentionForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Highlight">
+                    <VisualState.Setters>
+                        <Setter Target="ValueText.Foreground" Value="{ThemeResource ToneHighlightForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Negative">
+                    <VisualState.Setters>
+                        <Setter Target="ValueText.Foreground" Value="{ThemeResource ToneNegativeForegroundBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+    </Border>
+</UserControl>
