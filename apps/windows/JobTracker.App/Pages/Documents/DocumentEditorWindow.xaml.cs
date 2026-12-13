@@ -601,7 +601,13 @@ public sealed partial class DocumentEditorWindow : Window
     {
         var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        AppWindow.Resize(new SizeInt32(Math.Min((int)(1400 * scale), area.Width), Math.Min((int)(880 * scale), area.Height)));
+        var size = new SizeInt32(Math.Min((int)(1400 * scale), area.Width), Math.Min((int)(880 * scale), area.Height));
+        // Windows places a new window by cascade, which can push a large one under the taskbar: keep it inside
+        // the work area.
+        var position = AppWindow.Position;
+        var x = Math.Clamp(position.X, area.X, Math.Max(area.X, area.X + area.Width - size.Width));
+        var y = Math.Clamp(position.Y, area.Y, Math.Max(area.Y, area.Y + area.Height - size.Height));
+        AppWindow.MoveAndResize(new RectInt32(x, y, size.Width, size.Height));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.PreferredMinimumWidth = (int)(820 * scale);

@@ -1,0 +1,5 @@
+# Text compiled into the core (include_str!) or read by agents: LF on every platform, so a Windows checkout
+# builds the same prompts, migrations and LaTeX as macOS and Linux.
+*.md text eol=lf
+*.sql text eol=lf
+*.tex text eol=lf
