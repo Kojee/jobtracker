@@ -26,7 +26,9 @@ public static class AppEnvironment
             // The install folder is read-only, and Tectonic adds to its cache when a document needs a new package:
             // keep the cache in the data area, seeded from the one that ships with the app.
             var cache = Path.Combine(DataDirectory.Default, "tectonic-cache");
-            BundledFolder.Sync(Path.Combine(app, "tectonic", "cache"), cache, info.Version, keepExisting: true);
+            // (One zip, not loose files: the cache's file names are URL-encoded, which MSIX packaging cannot carry.)
+            var seed = Path.Combine(app, "tectonic", "cache.zip");
+            if (File.Exists(seed)) BundledFolder.SyncZip(seed, cache, $"{info.Version}-{new FileInfo(seed).Length}");
             Directory.CreateDirectory(cache);
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TECTONIC_CACHE_DIR")))
             {

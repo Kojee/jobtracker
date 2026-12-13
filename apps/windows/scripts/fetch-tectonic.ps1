@@ -5,8 +5,9 @@
 .DESCRIPTION
   Output (git-ignored), picked up by JobTracker.App.csproj and copied next to JobTracker.exe as tectonic\:
     Core\tectonic\win-<arch>\tectonic.exe
-    Core\tectonic\win-<arch>\cache\        what Tectonic downloaded to compile scripts\tectonic-seed*.tex
-  At run time the app points the core at this binary (JOBTRACKER_TECTONIC) and copies the cache to
+    Core\tectonic\win-<arch>\cache.zip      what Tectonic downloaded to compile scripts\tectonic-seed*.tex
+                                          (one zip: the cache's URL-encoded file names cannot go into an MSIX)
+  At run time the app points the core at this binary (JOBTRACKER_TECTONIC) and unpacks the cache to
   %LOCALAPPDATA%\JobTracker\tectonic-cache on first start (TECTONIC_CACHE_DIR), where Tectonic can add to it.
   Without this step the app still builds; documents then compile only if the user has tectonic.exe on PATH.
 
@@ -51,31 +52,37 @@ if (-not ((Test-Path $exe) -and (Test-Path $stamp) -and ((Get-Content $stamp -Ra
 }
 Write-Host "Tectonic $Version at $exe"
 
-if (-not $NoCache) {
-    $cache = Join-Path $dest 'cache'
-    New-Item -ItemType Directory -Force $cache | Out-Null
+$cacheZip = Join-Path $dest 'cache.zip'
+if (-not $NoCache -and -not (Test-Path $cacheZip)) {
     $work = Join-Path ([System.IO.Path]::GetTempPath()) "jobtracker-tectonic-seed-$([guid]::NewGuid().ToString('N'))"
-    New-Item -ItemType Directory -Force $work | Out-Null
+    $cache = Join-Path $work 'cache'
+    $texDir = Join-Path $work 'tex'
+    New-Item -ItemType Directory -Force $cache, $texDir | Out-Null
     $env:TECTONIC_CACHE_DIR = $cache
     try {
         foreach ($seed in @(@{ File = 'tectonic-seed.tex'; Required = $true }, @{ File = 'tectonic-seed-icons.tex'; Required = $false })) {
-            Copy-Item (Join-Path $PSScriptRoot $seed.File) $work -Force
-            Push-Location $work
+            Copy-Item (Join-Path $PSScriptRoot $seed.File) $texDir -Force
+            Push-Location $texDir
             try {
                 # The same arguments the core uses (core/crates/docs/src/engine.rs).
-                & $exe -X compile $seed.File --untrusted 2>&1 | Where-Object { $_ -notmatch 'downloading' } | Out-Host
-                $ok = ($LASTEXITCODE -eq 0) -and (Test-Path ([System.IO.Path]::ChangeExtension($seed.File, '.pdf')))
+                & $exe -X compile $seed.File --untrusted 2>&1 | Where-Object { "$_" -notmatch 'downloading' } | Out-Host
+                $code = $LASTEXITCODE
+                $ok = ($code -eq 0) -and (Test-Path ([System.IO.Path]::ChangeExtension($seed.File, '.pdf')))
             }
             finally { Pop-Location }
-            if (-not $ok -and $seed.Required) { throw "Tectonic could not compile $($seed.File) (exit code $LASTEXITCODE)" }
-            if (-not $ok) { Write-Warning "$($seed.File) did not compile (exit code $LASTEXITCODE); its packages are not in the cache" }
+            if (-not $ok -and $seed.Required) { throw "Tectonic could not compile $($seed.File) (exit code $code)" }
+            if (-not $ok) { Write-Warning "$($seed.File) did not compile (exit code $code); its packages are not in the cache" }
         }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::CreateFromDirectory($cache, $cacheZip)
     }
     finally {
         Remove-Item Env:TECTONIC_CACHE_DIR -ErrorAction SilentlyContinue
         Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
         $global:LASTEXITCODE = 0
     }
-    $size = (Get-ChildItem $cache -Recurse -File | Measure-Object Length -Sum).Sum
-    Write-Host ("Tectonic cache: {0:N0} MB in {1}" -f ($size / 1MB), $cache)
 }
+if (Test-Path $cacheZip) { Write-Host ("Tectonic cache: {0:N0} MB in {1}" -f ((Get-Item $cacheZip).Length / 1MB), $cacheZip) }
+# An earlier layout kept the cache as loose files here; they must not be picked up as app content.
+$loose = Join-Path $dest 'cache'
+if (Test-Path $loose) { Remove-Item $loose -Recurse -Force }

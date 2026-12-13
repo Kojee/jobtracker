@@ -58,4 +58,42 @@ public static class BundledFolder
             return null;
         }
     }
+
+    /// <summary>
+    /// Unpack a zip that ships with the app into <paramref name="destination"/> when the stamp differs, leaving
+    /// files that are already there alone (a cache the user's work has added to). Returns the destination, or null
+    /// when there is no zip or unpacking failed.
+    /// </summary>
+    public static string? SyncZip(string zipPath, string destination, string stamp)
+    {
+        if (!File.Exists(zipPath)) return null;
+        var marker = Path.Combine(destination, Marker);
+        try
+        {
+            if (File.Exists(marker) && File.ReadAllText(marker).Trim() == stamp) return destination;
+            var root = Path.GetFullPath(destination + Path.DirectorySeparatorChar);
+            Directory.CreateDirectory(root);
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(zipPath))
+            {
+                foreach (var entry in zip.Entries)
+                {
+                    if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\')) continue;
+                    var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
+                    // Never write outside the destination, whatever the archive says.
+                    if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase) || File.Exists(target)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    using var input = entry.Open();
+                    using var output = File.Create(target);
+                    input.CopyTo(output);
+                }
+            }
+            File.WriteAllText(marker, stamp);
+            return destination;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            AppLog.Error($"unpacking {zipPath} to {destination} failed", e);
+            return null;
+        }
+    }
 }

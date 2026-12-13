@@ -40,4 +40,38 @@ public class BundledFolderTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void UnpacksAZipOnceAndKeepsExistingFiles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "jt-bundled-" + Guid.NewGuid().ToString("N"));
+        var source = Path.Combine(root, "source");
+        var zip = Path.Combine(root, "cache.zip");
+        var destination = Path.Combine(root, "data", "cache");
+        Directory.CreateDirectory(Path.Combine(source, "files", "ab"));
+        File.WriteAllText(Path.Combine(source, "files", "ab", "https%3A%2F%2Fexample.com%2Fbundle.tar"), "bundle");
+        File.WriteAllText(Path.Combine(source, "index.txt"), "v1");
+        try
+        {
+            Assert.Null(BundledFolder.SyncZip(zip, destination, "1"));
+            System.IO.Compression.ZipFile.CreateFromDirectory(source, zip);
+
+            Directory.CreateDirectory(destination);
+            File.WriteAllText(Path.Combine(destination, "index.txt"), "mine");
+            Assert.Equal(destination, BundledFolder.SyncZip(zip, destination, "1"));
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(destination, "index.txt")));
+            Assert.Equal("bundle", File.ReadAllText(Path.Combine(destination, "files", "ab", "https%3A%2F%2Fexample.com%2Fbundle.tar")));
+
+            // Same stamp: nothing is unpacked again.
+            File.Delete(Path.Combine(destination, "files", "ab", "https%3A%2F%2Fexample.com%2Fbundle.tar"));
+            BundledFolder.SyncZip(zip, destination, "1");
+            Assert.False(File.Exists(Path.Combine(destination, "files", "ab", "https%3A%2F%2Fexample.com%2Fbundle.tar")));
+            BundledFolder.SyncZip(zip, destination, "2");
+            Assert.True(File.Exists(Path.Combine(destination, "files", "ab", "https%3A%2F%2Fexample.com%2Fbundle.tar")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }
