@@ -3,7 +3,553 @@
     x:Class="JobTracker.UI.Pages.ScansPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:JobTracker.UI.Controls">
-    <!-- Placeholder until this page's package lands. -->
-    <controls:EmptyState Glyph="&#xE895;" Title="Scans" Message="This page is not built yet." />
+    xmlns:controls="using:JobTracker.UI.Controls"
+    xmlns:local="using:JobTracker.UI.Pages"
+    xmlns:vm="using:JobTracker.ViewModels.Scans"
+    KeyboardAcceleratorPlacementMode="Hidden">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Modifiers="Control" Key="R" Invoked="ReloadAccelerator_Invoked" />
+    </Page.KeyboardAccelerators>
+
+    <Page.Resources>
+        <Style x:Key="ScanListItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="12,0,12,0" />
+        </Style>
+        <Style x:Key="ScanHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,6,0,6" />
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Title and what to type in the agent. -->
+        <Grid Grid.Row="0" Margin="{StaticResource PageHeaderMargin}" ColumnSpacing="{StaticResource SpacingM}" RowSpacing="{StaticResource SpacingXs}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Scans" Style="{StaticResource PageTitleTextBlockStyle}" />
+            <TextBlock
+                Grid.Row="1"
+                Grid.Column="0"
+                MaxWidth="820"
+                HorizontalAlignment="Left"
+                Text="Type /scan in your agent to fetch every careers page; it reads the pages that are not standard job boards and marks the sites it cannot read. Then /match scores anything new."
+                Style="{StaticResource SecondaryTextBlockStyle}"
+                TextWrapping="Wrap" />
+            <StackPanel
+                Grid.Row="0"
+                Grid.RowSpan="2"
+                Grid.Column="1"
+                Orientation="Horizontal"
+                VerticalAlignment="Top"
+                Spacing="{StaticResource SpacingS}">
+                <Button
+                    Command="{x:Bind ViewModel.CopyAgentCommandCommand}"
+                    CommandParameter="/scan"
+                    ToolTipService.ToolTip="Copy /scan to paste into your agent"
+                    AutomationProperties.Name="Copy the /scan command">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                        <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                        <TextBlock Text="/scan" FontFamily="Cascadia Mono, Consolas" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    Command="{x:Bind ViewModel.CopyAgentCommandCommand}"
+                    CommandParameter="/match"
+                    ToolTipService.ToolTip="Copy /match to paste into your agent"
+                    AutomationProperties.Name="Copy the /match command">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                        <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                        <TextBlock Text="/match" FontFamily="Cascadia Mono, Consolas" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    Command="{x:Bind ViewModel.ReloadCommand}"
+                    ToolTipService.ToolTip="Reload (Ctrl+R)"
+                    AutomationProperties.Name="Reload">
+                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <InfoBar
+            Grid.Row="1"
+            Margin="24,0,24,12"
+            Severity="Error"
+            IsClosable="False"
+            Title="Could not load the scan runs"
+            IsOpen="{x:Bind ViewModel.HasRunsError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.RunsError, Mode=OneWay}">
+            <InfoBar.ActionButton>
+                <Button Content="Try again" Command="{x:Bind ViewModel.ReloadCommand}" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
+        <!-- Runs on the left, the selected run's pages on the right. -->
+        <Grid Grid.Row="2" Margin="24,0,24,0" ColumnSpacing="{StaticResource SpacingL}" Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="248" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0" RowSpacing="{StaticResource SpacingS}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Last runs" Style="{StaticResource SectionTextBlockStyle}" />
+                <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="0,4,0,4">
+                    <ListView
+                        x:Name="RunList"
+                        SelectionMode="Single"
+                        ItemsSource="{x:Bind ViewModel.Runs}"
+                        SelectedItem="{x:Bind ViewModel.SelectedItem, Mode=TwoWay}"
+                        ItemContainerStyle="{StaticResource ScanListItemStyle}"
+                        AutomationProperties.Name="Scan runs">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ScanRunViewModel">
+                                <StackPanel Padding="0,6,0,6" Spacing="{StaticResource SpacingXxs}" AutomationProperties.Name="{x:Bind AccessibleName}">
+                                    <Grid ColumnSpacing="{StaticResource SpacingS}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock
+                                            Grid.Column="0"
+                                            Text="{x:Bind StartedText}"
+                                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="NoWrap" />
+                                        <controls:StatusBadge
+                                            Grid.Column="1"
+                                            Label="Unfinished"
+                                            Visibility="{x:Bind IsUnfinished}"
+                                            ToolTipService.ToolTip="No finish time recorded: the run is in progress or was interrupted" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{x:Bind DurationText}"
+                                            Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                            VerticalAlignment="Center"
+                                            Visibility="{x:Bind HasDuration}" />
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                                        <TextBlock Text="{x:Bind CompaniesText}" Style="{StaticResource CaptionSecondaryTextBlockStyle}" />
+                                        <TextBlock
+                                            Text="{x:Bind NewText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource TonePositiveForegroundBrush}"
+                                            Visibility="{x:Bind HasNew}" />
+                                        <TextBlock
+                                            Text="{x:Bind ReviewText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource ToneAttentionForegroundBrush}"
+                                            Visibility="{x:Bind HasReview}" />
+                                        <TextBlock
+                                            Text="{x:Bind ErrorsText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource ToneNegativeForegroundBrush}"
+                                            Visibility="{x:Bind HasErrors}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Border>
+                <controls:LoadingOverlay Grid.Row="1" IsLoading="{x:Bind ViewModel.IsLoadingRuns, Mode=OneWay}" />
+            </Grid>
+
+            <Grid Grid.Column="1" RowSpacing="{StaticResource SpacingS}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Run title and times, or "All runs". -->
+                <Grid Grid.Row="0" ColumnSpacing="{StaticResource SpacingM}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{x:Bind ViewModel.DetailTitle, Mode=OneWay}" Style="{StaticResource SectionTextBlockStyle}" VerticalAlignment="Center" />
+                    <TextBlock
+                        Grid.Column="1"
+                        Text="{x:Bind ViewModel.DetailSubtitle, Mode=OneWay}"
+                        Style="{StaticResource SecondaryTextBlockStyle}"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap" />
+                    <HyperlinkButton
+                        Grid.Column="2"
+                        Content="Show all runs"
+                        Command="{x:Bind ViewModel.ShowAllRunsCommand}"
+                        Visibility="{x:Bind ViewModel.HasSelectedRun, Mode=OneWay}"
+                        ToolTipService.ToolTip="Show the pages of every run" />
+                </Grid>
+
+                <!-- The selected run's counters. -->
+                <Grid Grid.Row="1" ColumnSpacing="{StaticResource SpacingS}" Visibility="{x:Bind ViewModel.HasSelectedRun, Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <local:ScanMetricTile
+                        Grid.Column="0"
+                        Label="{x:Bind ViewModel.Metrics.Companies.Label, Mode=OneWay}"
+                        Value="{x:Bind ViewModel.Metrics.Companies.Value, Mode=OneWay}"
+                        Tone="{x:Bind ViewModel.Metrics.Companies.Tone, Mode=OneWay}" />
+                    <local:ScanMetricTile
+                        Grid.Column="1"
+                        Label="{x:Bind ViewModel.Metrics.Auto.Label, Mode=OneWay}"
+                        Value="{x:Bind ViewModel.Metrics.Auto.Value, Mode=OneWay}"
+                        Tone="{x:Bind ViewModel.Metrics.Auto.Tone, Mode=OneWay}" />
+                    <local:ScanMetricTile
+                        Grid.Column="2"
+                        Label="{x:Bind ViewModel.Metrics.NeedsReview.Label, Mode=OneWay}"
+                        Value="{x:Bind ViewModel.Metrics.NeedsReview.Value, Mode=OneWay}"
+                        Tone="{x:Bind ViewModel.Metrics.NeedsReview.Tone, Mode=OneWay}" />
+                    <local:ScanMetricTile
+                        Grid.Column="3"
+                        Label="{x:Bind ViewModel.Metrics.Errors.Label, Mode=OneWay}"
+                        Value="{x:Bind ViewModel.Metrics.Errors.Value, Mode=OneWay}"
+                        Tone="{x:Bind ViewModel.Metrics.Errors.Tone, Mode=OneWay}" />
+                    <local:ScanMetricTile
+                        Grid.Column="4"
+                        Label="{x:Bind ViewModel.Metrics.NewPositions.Label, Mode=OneWay}"
+                        Value="{x:Bind ViewModel.Metrics.NewPositions.Value, Mode=OneWay}"
+                        Tone="{x:Bind ViewModel.Metrics.NewPositions.Tone, Mode=OneWay}" />
+                </Grid>
+
+                <!-- Status filter. -->
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="{StaticResource SpacingM}">
+                    <ComboBox
+                        MinWidth="170"
+                        ItemsSource="{x:Bind ViewModel.StatusOptions}"
+                        SelectedIndex="{x:Bind ViewModel.StatusIndex, Mode=TwoWay}"
+                        AutomationProperties.Name="Page status filter"
+                        ToolTipService.ToolTip="Show only pages with this status" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.PageCountText, Mode=OneWay}"
+                        Style="{StaticResource SecondaryTextBlockStyle}"
+                        VerticalAlignment="Center" />
+                </StackPanel>
+
+                <InfoBar
+                    Grid.Row="3"
+                    Severity="Error"
+                    IsClosable="False"
+                    Title="Could not load the pages"
+                    IsOpen="{x:Bind ViewModel.HasSnapshotsError, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.SnapshotsError, Mode=OneWay}">
+                    <InfoBar.ActionButton>
+                        <Button Content="Try again" Command="{x:Bind ViewModel.ReloadSnapshotsCommand}" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+
+                <!-- Pages (snapshots): header row and list share the column widths. -->
+                <Grid Grid.Row="4" Visibility="{x:Bind ViewModel.ShowSnapshotList, Mode=OneWay}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Padding="16,0,16,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                        <Grid ColumnSpacing="{StaticResource SpacingS}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.4*" />
+                                <ColumnDefinition Width="112" />
+                                <ColumnDefinition Width="44" />
+                                <ColumnDefinition Width="44" />
+                                <ColumnDefinition Width="44" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="120" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Company" Style="{StaticResource ScanHeaderTextStyle}" />
+                            <TextBlock Grid.Column="1" Text="Status" Style="{StaticResource ScanHeaderTextStyle}" />
+                            <TextBlock Grid.Column="2" Text="Found" Style="{StaticResource ScanHeaderTextStyle}" HorizontalAlignment="Right" ToolTipService.ToolTip="Postings found on the page" />
+                            <TextBlock Grid.Column="3" Text="Kept" Style="{StaticResource ScanHeaderTextStyle}" HorizontalAlignment="Right" ToolTipService.ToolTip="Postings kept after your filters" />
+                            <TextBlock Grid.Column="4" Text="New" Style="{StaticResource ScanHeaderTextStyle}" HorizontalAlignment="Right" ToolTipService.ToolTip="New positions added" />
+                            <TextBlock Grid.Column="5" Text="Error" Style="{StaticResource ScanHeaderTextStyle}" />
+                            <TextBlock Grid.Column="6" Text="Run" Style="{StaticResource ScanHeaderTextStyle}" />
+                        </Grid>
+                    </Border>
+                    <ListView
+                        Grid.Row="1"
+                        SelectionMode="None"
+                        ItemsSource="{x:Bind ViewModel.Snapshots}"
+                        ItemContainerStyle="{StaticResource ScanListItemStyle}"
+                        AutomationProperties.Name="Pages of the scan">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SnapshotRowViewModel">
+                                <Grid Padding="0,6,0,6" ColumnSpacing="{StaticResource SpacingS}" Background="Transparent" AutomationProperties.Name="{x:Bind AccessibleName}">
+                                    <Grid.ContextFlyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Text="Copy error" Command="{x:Bind CopyErrorCommand}" Visibility="{x:Bind HasError}">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE8C8;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                        </MenuFlyout>
+                                    </Grid.ContextFlyout>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.4*" />
+                                        <ColumnDefinition Width="112" />
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind CompanyName}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock
+                                            Text="{x:Bind AdapterText}"
+                                            Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                            FontFamily="Cascadia Mono, Consolas"
+                                            ToolTipService.ToolTip="Adapter" />
+                                    </StackPanel>
+                                    <controls:StatusBadge Grid.Column="1" Label="{x:Bind StatusLabel}" Tone="{x:Bind StatusTone}" />
+                                    <TextBlock Grid.Column="2" Text="{x:Bind FoundText}" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="{x:Bind FoundOpacity}" />
+                                    <TextBlock Grid.Column="3" Text="{x:Bind KeptText}" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="{x:Bind KeptOpacity}" />
+                                    <TextBlock
+                                        Grid.Column="4"
+                                        Text="{x:Bind NewText}"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TonePositiveForegroundBrush}"
+                                        Visibility="{x:Bind HasNew}" />
+                                    <TextBlock
+                                        Grid.Column="4"
+                                        Text="0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Visibility="{x:Bind HasNoNew}" />
+                                    <StackPanel Grid.Column="5" VerticalAlignment="Center" Visibility="{x:Bind HasError}">
+                                        <TextBlock
+                                            Text="{x:Bind Error}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource ToneNegativeForegroundBrush}"
+                                            TextWrapping="Wrap"
+                                            TextTrimming="CharacterEllipsis"
+                                            MaxLines="{x:Bind ErrorMaxLines, Mode=OneWay}"
+                                            IsTextSelectionEnabled="True"
+                                            ToolTipService.ToolTip="{x:Bind Error}" />
+                                        <HyperlinkButton
+                                            Padding="0"
+                                            FontSize="12"
+                                            Content="{x:Bind ExpandLabel, Mode=OneWay}"
+                                            Command="{x:Bind ToggleErrorCommand}" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        Grid.Column="6"
+                                        Text="{x:Bind CreatedText}"
+                                        Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                        VerticalAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="NoWrap"
+                                        ToolTipService.ToolTip="{x:Bind RunToolTip}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+
+                <controls:EmptyState
+                    Grid.Row="4"
+                    Visibility="{x:Bind ViewModel.ShowSnapshotsEmpty, Mode=OneWay}"
+                    Glyph="&#xE721;"
+                    Title="{x:Bind ViewModel.SnapshotsEmptyTitle, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.SnapshotsEmptyMessage, Mode=OneWay}"
+                    ActionText="{x:Bind ViewModel.SnapshotsEmptyAction, Mode=OneWay}"
+                    ActionCommand="{x:Bind ViewModel.ShowAllStatusesCommand}" />
+
+                <controls:LoadingOverlay Grid.Row="4" IsLoading="{x:Bind ViewModel.IsLoadingSnapshots, Mode=OneWay}" />
+            </Grid>
+        </Grid>
+
+        <controls:EmptyState
+            Grid.Row="2"
+            Visibility="{x:Bind ViewModel.ShowEmpty, Mode=OneWay}"
+            Glyph="&#xE72C;"
+            Title="No scans yet"
+            Message="Type /scan in your agent to fetch every careers page. Its runs, and the pages it could not parse automatically, show up here." />
+
+        <!-- Pending browser-extension captures. -->
+        <Grid
+            Grid.Row="3"
+            Margin="24,12,24,16"
+            RowSpacing="{StaticResource SpacingS}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,0"
+            Padding="0,12,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" ColumnSpacing="{StaticResource SpacingS}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Pending captures" Style="{StaticResource SectionTextBlockStyle}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.CapturesCountText, Mode=OneWay}" Style="{StaticResource SecondaryTextBlockStyle}" />
+                <TextBlock
+                    Grid.Column="2"
+                    Margin="12,0,0,0"
+                    Text="Pages sent from the browser extension. /scan processes them into positions."
+                    Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                    VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="NoWrap" />
+            </Grid>
+
+            <InfoBar
+                Grid.Row="1"
+                Severity="Error"
+                IsClosable="False"
+                Title="Could not load the captures"
+                IsOpen="{x:Bind ViewModel.HasCapturesError, Mode=OneWay}"
+                Message="{x:Bind ViewModel.CapturesError, Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button Content="Try again" Command="{x:Bind ViewModel.ReloadCapturesCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <TextBlock
+                Grid.Row="2"
+                Text="Nothing captured is waiting. Click the extension on a job posting or listing page to send it here."
+                Style="{StaticResource SecondaryTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.ShowCapturesEmpty, Mode=OneWay}" />
+
+            <Grid Grid.Row="2" Visibility="{x:Bind ViewModel.ShowCaptureList, Mode=OneWay}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Padding="16,0,16,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                    <Grid ColumnSpacing="{StaticResource SpacingM}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="40" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Page" Style="{StaticResource ScanHeaderTextStyle}" />
+                        <TextBlock Grid.Column="1" Text="URL" Style="{StaticResource ScanHeaderTextStyle}" />
+                        <TextBlock Grid.Column="2" Text="Company" Style="{StaticResource ScanHeaderTextStyle}" />
+                        <TextBlock Grid.Column="3" Text="Captured" Style="{StaticResource ScanHeaderTextStyle}" />
+                    </Grid>
+                </Border>
+                <ListView
+                    Grid.Row="1"
+                    MaxHeight="176"
+                    SelectionMode="None"
+                    ItemsSource="{x:Bind ViewModel.Captures}"
+                    ItemContainerStyle="{StaticResource ScanListItemStyle}"
+                    AutomationProperties.Name="Pending captures">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CaptureRowViewModel">
+                            <Grid ColumnSpacing="{StaticResource SpacingM}" Background="Transparent" AutomationProperties.Name="{x:Bind TitleText}">
+                                <Grid.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="Open page" Command="{x:Bind OpenCommand}" Visibility="{x:Bind CanOpen}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8A7;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Text="Copy URL" Command="{x:Bind CopyUrlCommand}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8C8;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Delete capture" Command="{x:Bind DeleteCommand}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE74D;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                    </MenuFlyout>
+                                </Grid.ContextFlyout>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="40" />
+                                </Grid.ColumnDefinitions>
+                                <HyperlinkButton
+                                    Grid.Column="0"
+                                    Padding="0"
+                                    HorizontalAlignment="Left"
+                                    Command="{x:Bind OpenCommand}"
+                                    ToolTipService.ToolTip="{x:Bind Url}"
+                                    AutomationProperties.Name="{x:Bind TitleText}">
+                                    <TextBlock Text="{x:Bind TitleText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </HyperlinkButton>
+                                <TextBlock
+                                    Grid.Column="1"
+                                    Text="{x:Bind Url}"
+                                    Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                    FontFamily="Cascadia Mono, Consolas"
+                                    VerticalAlignment="Center"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap"
+                                    IsTextSelectionEnabled="True" />
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Text="{x:Bind CompanyText}"
+                                    VerticalAlignment="Center"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap" />
+                                <TextBlock
+                                    Grid.Column="3"
+                                    Text="{x:Bind CapturedText}"
+                                    Style="{StaticResource SecondaryTextBlockStyle}"
+                                    VerticalAlignment="Center"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap" />
+                                <Button
+                                    Grid.Column="4"
+                                    Style="{StaticResource SubtleIconButtonStyle}"
+                                    Command="{x:Bind DeleteCommand}"
+                                    ToolTipService.ToolTip="Delete this capture"
+                                    AutomationProperties.Name="{x:Bind DeleteLabel}">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </Grid>
+    </Grid>
 </Page>
