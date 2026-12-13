@@ -399,6 +399,16 @@ fn failing_compile_without_parseable_errors_reports_output_tail() {
 }
 
 #[test]
+fn bundled_tectonic_sits_in_the_app_helpers_folder() {
+    let exe = Path::new("/Applications/JobTracker.app/Contents/MacOS/JobTracker");
+    assert_eq!(
+        crate::engine::bundled_path(exe),
+        Some(PathBuf::from("/Applications/JobTracker.app/Contents/Helpers/tectonic"))
+    );
+    assert_eq!(crate::engine::bundled_path(Path::new("/")), None);
+}
+
+#[test]
 fn compile_tex_counts_pages() {
     let e = env();
     let engine = FakeEngine::default();

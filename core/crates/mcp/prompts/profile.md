@@ -33,8 +33,8 @@ CV; do not invent skills or years. Suggested shape (keep keys that apply, add ot
   "strengths": ["3-6 bullets of what the CV evidences best"],
   "experience": [{"company": "...", "title": "...", "period": "2021-2024", "highlights": ["..."]}],
   "education": [{"degree": "...", "institution": "...", "year": 2015}],
-  "spoken_languages": ["Italian (native)", "English (fluent)"],
-  "work_authorization": "EU citizen" ,
+  "spoken_languages": ["<language> (native)", "<language> (fluent)"],
+  "work_authorization": "citizenship or visa status as the CV states it; omit the key when it does not",
   "ideal_roles": ["short list of role types this CV is strongest for"],
   "gaps_or_risks": ["things a recruiter may flag, e.g. no people management, no mobile"]
 }
@@ -51,4 +51,6 @@ This bumps the profile version, which marks all existing match scores as stale.
 
 Summarise the profile in 5-8 lines (headline, seniority, top stack, domains, notable gaps) and ask the user to
 correct anything wrong. If the Preferences field in the app is empty, suggest filling it (locations, salary floor,
-company types, deal-breakers) and then running `/match`.
+company types, deal-breakers) and then running `/match`. If the CV does not state the work authorization, ask the
+user to add it to Preferences too (e.g. where they may work without sponsorship): `/match` uses it for its location
+rules.

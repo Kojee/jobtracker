@@ -331,8 +331,8 @@ public sealed partial class ConnectViewModel : ObservableObject
     };
 
     public string PromptsText => "The workflows are served as MCP prompts named scan, match, skills, profile, tailor and "
-        + "prep (pick them from the client's prompt or slash-command menu). Their text is also in the plugin folder, "
-        + (HasPlugin ? $"under {Path.Combine(PluginDirectory, "prompts")}." : "under prompts\\.");
+        + "prep (pick them from the client's prompt or slash-command menu). The app serves their text itself: nothing "
+        + "else to install.";
 
     // ---- browser extension
 

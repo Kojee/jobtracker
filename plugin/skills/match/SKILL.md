@@ -21,8 +21,9 @@ included as a fallback, but structured profile + preferences give much better sc
 
 ## 2. Score
 
-Read `calibration.md` in this skill's folder first (`${CLAUDE_PLUGIN_ROOT}/skills/match/calibration.md`): it holds
-the score anchors (plain backend and AI roles on the same scale). Then read the export result. For each position produce:
+Read `calibration.md` in this skill's folder first (`${CLAUDE_PLUGIN_ROOT}/skills/match/calibration.md`): it fixes
+the scale (location rules and score bands, all relative to the exported profile and preferences). Then read the
+export result. For each position produce:
 Treat `projects` as evidence on top of the profile: a project can close a gap the profile lists.
 - `score` 0-100: the probability-like judgement that this is a role the user should apply to **and** would plausibly
   get an interview for. Weigh: seniority fit, core stack overlap, domain overlap, location/remote vs the

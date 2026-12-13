@@ -46,12 +46,16 @@ impl Default for TectonicCli {
 }
 
 impl TectonicCli {
-    /// `$JOBTRACKER_TECTONIC`, else `tectonic` on PATH, else the Homebrew locations (GUI apps on macOS do
-    /// not inherit the shell PATH).
+    /// `$JOBTRACKER_TECTONIC`, else the binary bundled with the app, else `tectonic` on PATH, else the Homebrew
+    /// locations (GUI apps on macOS do not inherit the shell PATH).
     pub fn from_env() -> Self {
         let program = std::env::var_os(TECTONIC_ENV)
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
+            .or_else(|| {
+                let exe = std::env::current_exe().ok()?;
+                bundled_path(&exe).filter(|p| p.is_file())
+            })
             .or_else(|| find_on_path("tectonic"))
             .or_else(|| {
                 ["/opt/homebrew/bin/tectonic", "/usr/local/bin/tectonic"]
@@ -168,6 +172,13 @@ fn drain(mut r: impl Read + Send + 'static) -> thread::JoinHandle<String> {
 /// The file name of an executable called `name` on this platform (`tectonic.exe` on Windows).
 fn executable_name(name: &str) -> String {
     format!("{name}{}", std::env::consts::EXE_SUFFIX)
+}
+
+/// Where the macOS app ships its own Tectonic: `JobTracker.app/Contents/Helpers/tectonic`, next to the
+/// `Contents/MacOS` folder holding the running executable (`apps/macos/scripts/fetch-tectonic.sh`).
+pub(crate) fn bundled_path(exe: &Path) -> Option<PathBuf> {
+    let contents = exe.parent()?.parent()?;
+    Some(contents.join("Helpers").join("tectonic"))
 }
 
 fn find_on_path(name: &str) -> Option<PathBuf> {

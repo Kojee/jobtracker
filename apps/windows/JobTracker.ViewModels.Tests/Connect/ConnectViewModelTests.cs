@@ -166,7 +166,8 @@ public class ConnectViewModelTests
         Assert.True(vm.HasPlugin);
         Assert.Equal($"claude plugin marketplace add \"{PluginDir}\"", vm.MarketplaceAdd.Shown);
         Assert.Contains(PluginDir, vm.SlashCommandsHint);
-        Assert.Contains(Path.Combine(PluginDir, "prompts"), vm.PromptsText);
+        // The app serves the prompts itself (they are no longer files in the plugin folder).
+        Assert.DoesNotContain(PluginDir, vm.PromptsText);
 
         vm.ShowPluginFolderCommand.Execute(null);
         vm.CopyPluginPathCommand.Execute(null);

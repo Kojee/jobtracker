@@ -150,7 +150,6 @@ struct MCPClientsCard: View {
 
     let values: ConnectValues
     let revealToken: Bool
-    var pluginURL: URL? = BundledFolder.plugin.resolve()
 
     @State private var client: Client = .claudeDesktop
 
@@ -171,8 +170,8 @@ struct MCPClientsCard: View {
             }
             Label {
                 Text("The workflows are served as MCP prompts named scan, match, skills, profile, tailor and prep "
-                    + "(pick them from the client's prompt or slash-command menu). Their text is also in the "
-                    + "plugin folder, under prompts/\(pluginURL.map { ": \($0.appendingPathComponent("prompts").path)" } ?? ".")")
+                    + "(pick them from the client's prompt or slash-command menu). The app serves their text itself: "
+                    + "nothing else to install.")
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             } icon: {

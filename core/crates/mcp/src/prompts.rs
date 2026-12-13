@@ -1,16 +1,18 @@
-//! MCP prompts (package 12): the six skills from `plugin/prompts/*.md` (frontmatter `name`, `description`,
-//! optional `arguments`; `{{arg}}` placeholders in the body), embedded at compile time with `include_str!`.
+//! MCP prompts (package 12): the six workflows from `core/crates/mcp/prompts/*.md` (frontmatter `name`,
+//! `description`, optional `arguments`; `{{arg}}` placeholders in the body), embedded at compile time with
+//! `include_str!`. They mirror the Claude Code skills in `plugin/skills/`; the tests below fail when a prompt
+//! that should match its skill drifts from it.
 
 use crate::Prompt;
 
 /// (name, file contents), in `PROMPT_NAMES` order.
 const SOURCES: &[(&str, &str)] = &[
-    ("scan", include_str!("../../../../plugin/prompts/scan.md")),
-    ("match", include_str!("../../../../plugin/prompts/match.md")),
-    ("skills", include_str!("../../../../plugin/prompts/skills.md")),
-    ("profile", include_str!("../../../../plugin/prompts/profile.md")),
-    ("tailor", include_str!("../../../../plugin/prompts/tailor.md")),
-    ("prep", include_str!("../../../../plugin/prompts/prep.md")),
+    ("scan", include_str!("../prompts/scan.md")),
+    ("match", include_str!("../prompts/match.md")),
+    ("skills", include_str!("../prompts/skills.md")),
+    ("profile", include_str!("../prompts/profile.md")),
+    ("tailor", include_str!("../prompts/tailor.md")),
+    ("prep", include_str!("../prompts/prep.md")),
 ];
 
 pub fn prompts() -> Vec<Prompt> {
@@ -148,6 +150,57 @@ mod tests {
             assert!(!p.text.trim().is_empty(), "{name}: empty body");
             assert!(!p.text.starts_with("---"), "{name}: frontmatter left in body");
         }
+    }
+
+    fn source(name: &str) -> &'static str {
+        SOURCES.iter().find(|(n, _)| *n == name).expect("known prompt").1
+    }
+
+    /// scan, skills and profile use no Claude Code feature and take no arguments, so the prompt file is the
+    /// skill file. Edit both, or the copy served to other MCP clients goes stale.
+    #[test]
+    fn prompts_without_client_specifics_equal_their_skills() {
+        let skills = [
+            ("scan", include_str!("../../../../plugin/skills/scan/SKILL.md")),
+            ("skills", include_str!("../../../../plugin/skills/skills/SKILL.md")),
+            ("profile", include_str!("../../../../plugin/skills/profile/SKILL.md")),
+        ];
+        for (name, skill) in skills {
+            assert!(
+                source(name) == skill,
+                "prompts/{name}.md differs from plugin/skills/{name}/SKILL.md: copy the change to the other file"
+            );
+        }
+    }
+
+    /// The match skill reads `calibration.md` from the plugin folder; the prompt inlines it one heading level
+    /// down, under `## Calibration`. Compared from the first section heading on (the intro sentence differs).
+    #[test]
+    fn match_prompt_inlines_the_skill_calibration() {
+        let calibration = include_str!("../../../../plugin/skills/match/calibration.md");
+        let sections = &calibration[calibration.find("\n## ").expect("calibration.md has sections") + 1..];
+        let demoted: String = sections
+            .lines()
+            .map(|l| {
+                if l.starts_with("## ") {
+                    format!("#{l}\n")
+                } else {
+                    format!("{l}\n")
+                }
+            })
+            .collect();
+
+        let prompt = source("match");
+        let inlined = &prompt[prompt
+            .find("\n## Calibration\n")
+            .expect("match.md has a Calibration section")
+            + 1..];
+        let inlined = &inlined[inlined.find("\n### ").expect("the Calibration section has subsections") + 1..];
+        let inlined = &inlined[..inlined.find("\n## ").expect("a section follows Calibration") + 1];
+        assert!(
+            inlined.trim_end() == demoted.trim_end(),
+            "the Calibration section of prompts/match.md differs from plugin/skills/match/calibration.md"
+        );
     }
 
     #[test]

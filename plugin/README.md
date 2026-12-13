@@ -80,11 +80,15 @@ Clients that only speak stdio can use a bridge such as `npx mcp-remote http://12
 "Authorization: Bearer <token>"`.
 
 The server also exposes the six workflows as **MCP prompts** named `scan`, `match`, `skills`, `profile`, `tailor`
-and `prep` (pick them from the client's prompt or slash-command menu). Their text is in `prompts/`: the same
-instructions as the skills, without Claude Code features. `/prep` runs the positions one after another there, or in
-parallel sub-agents when the client has them.
+and `prep` (pick them from the client's prompt or slash-command menu): the same instructions as the skills, without
+Claude Code features. `/prep` runs the positions one after another there, or in parallel sub-agents when the client
+has them.
 
-### `prompts/*.md` format (read by the Rust MCP server)
+The prompt text is not part of this plugin: it lives in `core/crates/mcp/prompts/*.md` and is compiled into the app
+(rebuild the core after editing one). `scan`, `skills` and `profile` must stay identical to their `SKILL.md`, and the
+Calibration section of `match` to `skills/match/calibration.md`; `cargo test -p jobtracker-mcp` fails when they drift.
+
+### Prompt file format (read by the Rust MCP server)
 
 YAML frontmatter with `name`, `description` and an optional `arguments` list (`name`, `description`, `required`),
 then the prompt body in Markdown. The server replaces `{{<argument name>}}` in the body with the argument's value,

@@ -149,7 +149,7 @@ fixture through the registry.
 |---|---|---|---|
 | 10 | MCP scan tools | `crates/mcp/src/scan.rs` | scan_companies, snapshot text, apply_scan, captures, fetch_details, status; tool tests with an in-memory db |
 | 11 | MCP match/skills/profile tools | `crates/mcp/src/match.rs` | export/apply pairs; output JSON byte-compatible with the Python commands on the imported db |
-| 12 | MCP document tools and prompts | `crates/mcp/src/docs_tools.rs`, `crates/mcp/src/prompts.rs` | export_tailor/prep, apply_tailor/prep, compile_latex; prompts loaded from `plugin/prompts` |
+| 12 | MCP document tools and prompts | `crates/mcp/src/docs_tools.rs`, `crates/mcp/src/prompts.rs` | export_tailor/prep, apply_tailor/prep, compile_latex; prompts embedded from `crates/mcp/prompts` |
 | 13 | Server | `crates/server` | axum app with token middleware, extension endpoints, PDF serving, MCP mount point (router assembled by Fable); extension tested against it |
 | 14 | CLI and FFI implementation | `crates/cli` (except importer), `crates/ffi` bodies | every CLI subcommand works on the imported db; FFI stubs replaced, bindings regenerate cleanly |
 
