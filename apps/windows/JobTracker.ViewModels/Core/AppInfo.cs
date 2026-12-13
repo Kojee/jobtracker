@@ -14,11 +14,19 @@ public sealed record AppInfo
     /// kept at a path that stays the same across app updates. Null when the app has none.
     /// </summary>
     public string? PluginDirectory { get; init; }
+    /// <summary>
+    /// The browser extension folder to pick with "Load unpacked": a copy of the bundled extension at a stable path.
+    /// Null when the app has none.
+    /// </summary>
+    public string? ExtensionDirectory { get; init; }
     /// <summary>The bundled Tectonic binary, when the app ships one.</summary>
     public string? TectonicPath { get; init; }
 
     /// <summary>Stable location of the plugin copy: <c>%LOCALAPPDATA%\JobTracker\plugin</c>.</summary>
     public static string DefaultPluginDirectory => Path.Combine(DataDirectory.Default, "plugin");
+
+    /// <summary>Stable location of the extension copy: <c>%LOCALAPPDATA%\JobTracker\extension</c>.</summary>
+    public static string DefaultExtensionDirectory => Path.Combine(DataDirectory.Default, "extension");
 }
 
 /// <summary>Keeps a copy of a folder that ships with the app (read-only, path changes with every update) at a stable path.</summary>

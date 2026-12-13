@@ -271,6 +271,7 @@ public sealed partial class ConnectViewModel : ObservableObject
     [RelayCommand] private void CopyToken() => Copy(Status?.token ?? "", "the token");
     [RelayCommand] private void CopyPort() => Copy(PortDisplay, "the port");
     [RelayCommand] private void CopyPluginPath() => Copy(_info.PluginDirectory ?? "", "the plugin folder");
+    [RelayCommand] private void CopyExtensionPath() => Copy(_info.ExtensionDirectory ?? "", "the extension folder");
     [RelayCommand] private void CopyChromeExtensionsUrl() => Copy("chrome://extensions", "chrome://extensions");
     [RelayCommand] private void CopyEdgeExtensionsUrl() => Copy("edge://extensions", "edge://extensions");
 
@@ -335,10 +336,27 @@ public sealed partial class ConnectViewModel : ObservableObject
 
     // ---- browser extension
 
+    public bool HasExtension => _info.ExtensionDirectory is { Length: > 0 };
+    public bool NoExtension => !HasExtension;
+    public string ExtensionDirectory => _info.ExtensionDirectory ?? "";
+
+    [RelayCommand]
+    private void ShowExtensionFolder()
+    {
+        if (HasExtension) _shell.RevealInFileExplorer(ExtensionDirectory);
+    }
+
+    /// <summary>Shown when the build has no extension folder (a development build).</summary>
     public static string ExtensionFolderText { get; } =
-        "The extension is not installed with the Windows app. Get the extension folder from the JobTracker repository "
+        "This build does not include the extension. Get the extension folder from the JobTracker repository "
         + "(the extension\\ folder at its root) and keep it somewhere it can stay, for example in your Documents folder: "
         + "the browser loads it from there every time it starts.";
+
+    public string LoadUnpackedText => HasExtension
+        ? "Click \"Load unpacked\" and select the extension folder above. After an app update, press the reload icon "
+          + "on the extension's card."
+        : "Click \"Load unpacked\" and select the extension folder. After you replace the folder with a newer copy, "
+          + "press the reload icon on the extension's card.";
 
     // ---- data
 

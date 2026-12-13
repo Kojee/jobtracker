@@ -80,6 +80,7 @@ try {
         }
         else { Write-Host 'SKIP  Tectonic checks (not in this package)' }
         Check 'plugin copy exists' (Test-Path (Join-Path $env:LOCALAPPDATA 'JobTracker\plugin\.claude-plugin'))
+        Check 'extension copy exists' (Test-Path (Join-Path $env:LOCALAPPDATA 'JobTracker\extension\manifest.json'))
     }
     else { Check 'app log exists' $false $log }
 }

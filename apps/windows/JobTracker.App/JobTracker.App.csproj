@@ -69,6 +69,8 @@
     <Content Include="..\..\macos\JobTracker\Views\Documents\Resources\codemirror.bundle.js" Link="Web\codemirror.bundle.js" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <!-- The Claude Code plugin, so "Connect" can point an agent at a folder that ships with the app. -->
     <Content Include="..\..\..\plugin\**\*" Link="plugin\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- The browser extension, for "Load unpacked" from a folder that ships with the app. -->
+    <Content Include="..\..\..\extension\**\*" Link="extension\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <Target Name="CheckCoreNative" BeforeTargets="CoreCompile" Condition="!Exists('$(CoreNativeDir)jobtracker_ffi.dll')">
     <Error Text="The Rust core for $(RuntimeIdentifier) is missing ($(CoreNativeDir)jobtracker_ffi.dll). Run apps\windows\scripts\build-core.ps1 first." />

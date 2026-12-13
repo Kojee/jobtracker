@@ -585,10 +585,33 @@
                             Style="{StaticResource SecondaryTextBlockStyle}"
                             TextWrapping="Wrap"
                             Text="Autofills application forms and captures careers pages for /scan." />
+                        <Grid ColumnSpacing="{StaticResource SpacingM}" Visibility="{x:Bind ViewModel.HasExtension}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{StaticResource ConnectLabelWidth}" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Extension folder" Style="{StaticResource ConnectLabelTextBlockStyle}" />
+                            <TextBlock
+                                Grid.Column="1"
+                                Text="{x:Bind ViewModel.ExtensionDirectory}"
+                                Style="{StaticResource ConnectValueTextBlockStyle}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.ExtensionDirectory}" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource SpacingXs}">
+                                <Button Content="Show in File Explorer" Command="{x:Bind ViewModel.ShowExtensionFolderCommand}" />
+                                <Button
+                                    Style="{StaticResource SubtleIconButtonStyle}"
+                                    Command="{x:Bind ViewModel.CopyExtensionPathCommand}"
+                                    ToolTipService.ToolTip="Copy the folder path"
+                                    AutomationProperties.Name="Copy the extension folder path">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
                         <InfoBar
                             Severity="Informational"
                             IsClosable="False"
-                            IsOpen="True"
+                            IsOpen="{x:Bind ViewModel.NoExtension}"
                             Title="Get the extension folder"
                             Message="{x:Bind vm:ConnectViewModel.ExtensionFolderText}" />
 
@@ -620,7 +643,7 @@
                             </Border>
                             <TextBlock
                                 Grid.Column="1"
-                                Text="Click &quot;Load unpacked&quot; and select the extension folder. After you replace the folder with a newer copy, press the reload icon on the extension's card."
+                                Text="{x:Bind ViewModel.LoadUnpackedText}"
                                 Style="{StaticResource ConnectStepTextStyle}" />
                         </Grid>
                         <Grid ColumnSpacing="{StaticResource SpacingM}">

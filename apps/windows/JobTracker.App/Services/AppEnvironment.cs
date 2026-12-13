@@ -12,7 +12,8 @@ public static class AppEnvironment
     /// <summary>
     /// Point the core at the Tectonic that ships with the app (the core reads <c>JOBTRACKER_TECTONIC</c>, and
     /// Tectonic reads <c>TECTONIC_CACHE_DIR</c>; the child process inherits both), seed its package cache on first
-    /// run, and refresh the stable copy of the Claude Code plugin.
+    /// run, and refresh the stable copies of the Claude Code plugin and the browser extension (the install folder's
+    /// path changes with every update; the agent and the browser need one that does not).
     /// </summary>
     public static AppInfo Prepare(AppInfo info)
     {
@@ -38,7 +39,8 @@ public static class AppEnvironment
         }
 
         var plugin = BundledFolder.Sync(Path.Combine(app, "plugin"), AppInfo.DefaultPluginDirectory, info.Version);
-        return info with { PluginDirectory = plugin, TectonicPath = tectonic };
+        var extension = BundledFolder.Sync(Path.Combine(app, "extension"), AppInfo.DefaultExtensionDirectory, info.Version);
+        return info with { PluginDirectory = plugin, ExtensionDirectory = extension, TectonicPath = tectonic };
     }
 
     private static bool DetectPackaged()
