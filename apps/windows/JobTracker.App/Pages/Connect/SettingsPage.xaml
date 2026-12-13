@@ -1,9 +1,225 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Settings: local server, data folder, LaTeX engine, about. Logic in JobTracker.ViewModels.Connect.SettingsViewModel. -->
 <Page
     x:Class="JobTracker.UI.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:JobTracker.UI.Controls">
-    <!-- Placeholder until this page's package lands. -->
-    <controls:EmptyState Glyph="&#xE713;" Title="Settings" Message="This page is not built yet." />
+    xmlns:controls="using:JobTracker.UI.Controls"
+    xmlns:ui="using:JobTracker.UI"
+    xmlns:vm="using:JobTracker.ViewModels.Connect">
+
+    <Page.Resources>
+        <x:Double x:Key="SettingsLabelWidth">140</x:Double>
+        <Style x:Key="SettingsSectionTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="Margin" Value="0,12,0,0" />
+        </Style>
+        <Style x:Key="SettingsLabelTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SettingsPathTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource MonoTextBlockStyle}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Margin="{StaticResource PageHeaderMargin}" Text="Settings" Style="{StaticResource PageTitleTextBlockStyle}" />
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Padding="24,0,24,24" Spacing="{StaticResource SpacingS}" MaxWidth="900" HorizontalAlignment="Left">
+
+                <!-- ============ Local server ============ -->
+                <TextBlock Text="Local server" Style="{StaticResource SettingsSectionTextBlockStyle}" />
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <Grid ColumnSpacing="{StaticResource SpacingL}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="{StaticResource SpacingXxs}" VerticalAlignment="Center">
+                            <TextBlock Text="Start the server when the app starts" />
+                            <TextBlock
+                                Text="The browser extension and your agent connect through it."
+                                Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            Grid.Column="1"
+                            IsOn="{x:Bind ViewModel.LaunchServerAtStartup, Mode=TwoWay}"
+                            OnContent="On"
+                            OffContent="Off"
+                            MinWidth="0"
+                            AutomationProperties.Name="Start the server when the app starts" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource SpacingS}">
+                        <InfoBar
+                            Severity="Error"
+                            Title="The port was not changed"
+                            IsOpen="{x:Bind ViewModel.HasServerError, Mode=OneWay}"
+                            Message="{x:Bind ViewModel.ServerError, Mode=OneWay}"
+                            CloseButtonCommand="{x:Bind ViewModel.DismissServerErrorCommand}" />
+                        <Grid ColumnSpacing="{StaticResource SpacingL}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="{StaticResource SpacingXxs}" VerticalAlignment="Center">
+                                <TextBlock Text="Port" />
+                                <TextBlock
+                                    Text="{x:Bind vm:SettingsViewModel.ServerHelp}"
+                                    Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.PortError, Mode=OneWay}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                    Visibility="{x:Bind ViewModel.HasPortError, Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource SpacingS}" VerticalAlignment="Center">
+                                <TextBox
+                                    Width="110"
+                                    FontFamily="Cascadia Mono, Consolas"
+                                    Text="{x:Bind ViewModel.PortText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    AutomationProperties.Name="Server port"
+                                    KeyDown="PortBox_KeyDown" />
+                                <Button
+                                    Content="Apply"
+                                    Command="{x:Bind ViewModel.ApplyPortCommand}" />
+                            </StackPanel>
+                        </Grid>
+                        <HyperlinkButton
+                            Content="Token, addresses and how to connect your agent: Connect page"
+                            Command="{x:Bind ViewModel.OpenConnectCommand}"
+                            Padding="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ============ Data folder ============ -->
+                <TextBlock Text="Data folder" Style="{StaticResource SettingsSectionTextBlockStyle}" />
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource SpacingM}">
+                        <TextBlock
+                            Text="{x:Bind vm:SettingsViewModel.DataFolderHelp}"
+                            Style="{StaticResource SecondaryTextBlockStyle}"
+                            TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="{StaticResource SpacingM}" RowSpacing="{StaticResource SpacingS}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{StaticResource SettingsLabelWidth}" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="In use" Style="{StaticResource SettingsLabelTextBlockStyle}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.CurrentDataDirectory}" Style="{StaticResource SettingsPathTextBlockStyle}" />
+                            <Button Grid.Column="2" Content="Show in File Explorer" Command="{x:Bind ViewModel.RevealDataDirectoryCommand}" />
+
+                            <TextBlock Grid.Row="1" Text="At next start" Style="{StaticResource SettingsLabelTextBlockStyle}" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.ChosenDirectoryText, Mode=OneWay}" Style="{StaticResource SettingsPathTextBlockStyle}" />
+                            <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                                <Button Content="Choose folder…" Command="{x:Bind ViewModel.ChangeDataDirectoryCommand}" />
+                                <Button
+                                    Content="Use default"
+                                    Command="{x:Bind ViewModel.UseDefaultDataDirectoryCommand}"
+                                    Visibility="{x:Bind ViewModel.HasChosenDirectory, Mode=OneWay}" />
+                            </StackPanel>
+                        </Grid>
+                        <InfoBar
+                            Severity="Warning"
+                            IsClosable="False"
+                            Title="Applies at the next start"
+                            IsOpen="{x:Bind ViewModel.HasPendingNote, Mode=OneWay}"
+                            Message="{x:Bind ViewModel.PendingNote, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ============ LaTeX engine ============ -->
+                <TextBlock Text="LaTeX engine" Style="{StaticResource SettingsSectionTextBlockStyle}" />
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource SpacingS}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                            <TextBlock Text="Tectonic" VerticalAlignment="Center" />
+                            <controls:StatusBadge
+                                VerticalAlignment="Center"
+                                Label="{x:Bind ViewModel.LatexLabel, Mode=OneWay}"
+                                Tone="{x:Bind ViewModel.LatexTone, Mode=OneWay}" />
+                        </StackPanel>
+                        <TextBlock
+                            Text="{x:Bind ViewModel.LatexPath, Mode=OneWay}"
+                            Style="{StaticResource SettingsPathTextBlockStyle}"
+                            Visibility="{x:Bind ViewModel.HasLatexPath, Mode=OneWay}" />
+                        <TextBlock
+                            Text="{x:Bind ViewModel.LatexHelp, Mode=OneWay}"
+                            Style="{StaticResource SecondaryTextBlockStyle}"
+                            TextWrapping="Wrap" />
+                        <HyperlinkButton
+                            Content="Tectonic website"
+                            Command="{x:Bind ViewModel.OpenTectonicSiteCommand}"
+                            Padding="0,4,0,0"
+                            Visibility="{x:Bind ViewModel.LatexMissing, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ============ About ============ -->
+                <TextBlock Text="About" Style="{StaticResource SettingsSectionTextBlockStyle}" />
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource SpacingM}">
+                        <Grid ColumnSpacing="{StaticResource SpacingM}" RowSpacing="{StaticResource SpacingS}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{StaticResource SettingsLabelWidth}" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Text="App version" Style="{StaticResource SettingsLabelTextBlockStyle}" />
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.AppVersion}" IsTextSelectionEnabled="True" VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Text="Core version" Style="{StaticResource SettingsLabelTextBlockStyle}" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.CoreVersion}" IsTextSelectionEnabled="True" VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Row="2" Text="Installation" Style="{StaticResource SettingsLabelTextBlockStyle}" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind ViewModel.InstallKind}" VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Row="3" Text="App folder" Style="{StaticResource SettingsLabelTextBlockStyle}" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind ViewModel.AppDirectory}" Style="{StaticResource SettingsPathTextBlockStyle}" />
+
+                            <TextBlock Grid.Row="4" Text="Log folder" Style="{StaticResource SettingsLabelTextBlockStyle}" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{x:Bind ViewModel.LogDirectory}" Style="{StaticResource SettingsPathTextBlockStyle}" />
+                            <Button Grid.Row="4" Grid.Column="2" Content="Open folder" Command="{x:Bind ViewModel.OpenLogFolderCommand}" />
+
+                            <TextBlock Grid.Row="5" Text="Plugin folder" Style="{StaticResource SettingsLabelTextBlockStyle}" Visibility="{x:Bind ViewModel.HasPlugin}" />
+                            <TextBlock Grid.Row="5" Grid.Column="1" Text="{x:Bind ViewModel.PluginDirectory}" Style="{StaticResource SettingsPathTextBlockStyle}" Visibility="{x:Bind ViewModel.HasPlugin}" />
+                            <Button Grid.Row="5" Grid.Column="2" Content="Open folder" Command="{x:Bind ViewModel.OpenPluginFolderCommand}" Visibility="{x:Bind ViewModel.HasPlugin}" />
+                        </Grid>
+                        <TextBlock
+                            Text="A local job-application tracker with a Rust core and an MCP server for your agent."
+                            Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                            TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingL}">
+                            <HyperlinkButton Content="Claude Code plugins" Command="{x:Bind ViewModel.OpenPluginDocsCommand}" Padding="0" />
+                            <HyperlinkButton Content="Model Context Protocol" Command="{x:Bind ViewModel.OpenMcpSiteCommand}" Padding="0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </Page>
