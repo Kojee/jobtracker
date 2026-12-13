@@ -16,7 +16,7 @@ param(
     [Parameter(Mandatory)] [string] $Exe,
     [Parameter(Mandatory)] [string] $DataDir,
     [Parameter(Mandatory)] [string] $OutDir,
-    [string[]] $Sections = @('positions', 'apply', 'applications', 'companies', 'scans', 'skills', 'profile', 'connect', 'settings'),
+    [string[]] $Only,
     [double] $Delay = 4,
     [int] $TimeoutSeconds = 90
 )
@@ -24,6 +24,34 @@ $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $OutDir = (Resolve-Path $OutDir).Path
 $failed = @()
+
+# One image per entry: a page, optionally a sub-state of it (--detail, see each page's code-behind) or the
+# editor of a document. The document ids are the demo dataset's (document 10: a tailored CV with four revisions).
+# Screen = also capture the real screen while the app is open (what a window render cannot show: WebView2 content).
+$shots = @(
+    @{ Name = 'positions'; Section = 'positions' }
+    @{ Name = 'positions-drawer'; Section = 'positions'; Detail = 'first' }
+    @{ Name = 'positions-prepared'; Section = 'positions'; Detail = 'prepared' }
+    @{ Name = 'apply'; Section = 'apply' }
+    @{ Name = 'apply-answers'; Section = 'apply'; Detail = 'answers' }
+    @{ Name = 'applications'; Section = 'applications' }
+    @{ Name = 'applications-all'; Section = 'applications'; Detail = 'range-all' }
+    @{ Name = 'companies'; Section = 'companies' }
+    @{ Name = 'companies-manual'; Section = 'companies'; Detail = 'manual' }
+    @{ Name = 'scans'; Section = 'scans' }
+    @{ Name = 'scans-error'; Section = 'scans'; Detail = 'error' }
+    @{ Name = 'skills'; Section = 'skills' }
+    @{ Name = 'profile'; Section = 'profile' }
+    @{ Name = 'profile-structured'; Section = 'profile'; Detail = 'structured-profile' }
+    @{ Name = 'profile-filters'; Section = 'profile'; Detail = 'scan-filters' }
+    @{ Name = 'profile-answers'; Section = 'profile'; Detail = 'saved-answers-edit' }
+    @{ Name = 'connect'; Section = 'connect' }
+    @{ Name = 'connect-manual'; Section = 'connect'; Detail = 'manual' }
+    @{ Name = 'settings'; Section = 'settings' }
+    @{ Name = 'editor'; Section = 'positions'; Document = 10; Screen = $true; Delay = 12 }
+    @{ Name = 'editor-revisions'; Section = 'positions'; Document = 10; Detail = 'revisions'; Screen = $true; Delay = 12 }
+)
+if ($Only) { $shots = $shots | Where-Object { $Only -contains $_.Name } }
 
 function Save-Screen([string] $path) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -35,24 +63,36 @@ function Save-Screen([string] $path) {
     $graphics.Dispose(); $bitmap.Dispose()
 }
 
-foreach ($section in $Sections) {
-    $png = Join-Path $OutDir "$section.png"
+foreach ($shot in $shots) {
+    $name = $shot.Name
+    $png = Join-Path $OutDir "$name.png"
     Remove-Item $png -ErrorAction SilentlyContinue
-    $arguments = @('--data-dir', "`"$DataDir`"", '--section', $section, '--snapshot', "`"$png`"",
-        '--snapshot-delay', $Delay, '--quit', '--no-server')
+    $wait = if ($shot.Delay) { $shot.Delay } else { $Delay }
+    $arguments = @('--data-dir', "`"$DataDir`"", '--section', $shot.Section, '--snapshot', "`"$png`"",
+        '--snapshot-delay', $wait, '--no-server')
+    if ($shot.Detail) { $arguments += @('--detail', $shot.Detail) }
+    if ($shot.Document) { $arguments += @('--document', $shot.Document) }
+    if (-not $shot.Screen) { $arguments += '--quit' }
     $process = Start-Process -FilePath $Exe -ArgumentList $arguments -PassThru
-    if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
-        Write-Warning "$section`: still running after $TimeoutSeconds s; capturing the screen and stopping it"
-        Save-Screen (Join-Path $OutDir "$section.hung-screen.png")
+    if ($shot.Screen) {
+        # Left open: wait for the app's own snapshot, capture the screen, then stop it.
+        foreach ($attempt in 1..$TimeoutSeconds) { if ((Test-Path $png) -or $process.HasExited) { break }; Start-Sleep -Seconds 1 }
+        Start-Sleep -Seconds 1
+        try { Save-Screen (Join-Path $OutDir "$name.screen.png") } catch { Write-Warning "$name`: screen capture failed: $_" }
+        if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force; $process.WaitForExit() }
+    }
+    elseif (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+        Write-Warning "$name`: still running after $TimeoutSeconds s; capturing the screen and stopping it"
+        try { Save-Screen (Join-Path $OutDir "$name.hung-screen.png") } catch { }
         Stop-Process -Id $process.Id -Force
         $process.WaitForExit()
     }
-    if (Test-Path $png) { Write-Host "$section`: ok ($((Get-Item $png).Length) bytes)" }
-    else { Write-Warning "$section`: NO SNAPSHOT (exit code $($process.ExitCode))"; $failed += $section }
+    if (Test-Path $png) { Write-Host "$name`: ok ($((Get-Item $png).Length) bytes)" }
+    else { Write-Warning "$name`: NO SNAPSHOT (exit code $($process.ExitCode))"; $failed += $name }
 }
 
 # One run left open for a capture of the real screen.
-$process = Start-Process -FilePath $Exe -ArgumentList @('--data-dir', "`"$DataDir`"", '--section', $Sections[0], '--no-server') -PassThru
+$process = Start-Process -FilePath $Exe -ArgumentList @('--data-dir', "`"$DataDir`"", '--section', 'positions', '--no-server') -PassThru
 Start-Sleep -Seconds ([int]$Delay + 4)
 try { Save-Screen (Join-Path $OutDir 'screen.png'); Write-Host 'screen: ok' }
 catch { Write-Warning "screen capture failed: $_" }
