@@ -9,7 +9,7 @@
     xmlns:vm="using:JobTracker.ViewModels.Connect">
 
     <Page.Resources>
-        <x:Double x:Key="SettingsLabelWidth">140</x:Double>
+        <GridLength x:Key="SettingsLabelWidth">140</GridLength>
         <Style x:Key="SettingsSectionTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
             <Setter Property="Margin" Value="0,12,0,0" />
         </Style>

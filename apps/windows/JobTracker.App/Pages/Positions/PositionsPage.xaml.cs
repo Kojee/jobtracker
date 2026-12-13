@@ -56,6 +56,9 @@ public sealed partial class PositionsPage : Page
         DrawerHost.Width = Math.Clamp(e.NewSize.Width * 0.4, 340, 600);
     }
 
+    /// <summary>With the drawer open in a small window the list hides its secondary columns.</summary>
+    private void PositionList_SizeChanged(object sender, SizeChangedEventArgs e) => ViewModel.ListLayout.Fit(e.NewSize.Width);
+
     private void ScrollToSelection()
     {
         DispatcherQueue.TryEnqueue(() =>

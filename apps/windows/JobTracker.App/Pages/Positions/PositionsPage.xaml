@@ -173,27 +173,29 @@
                 ColumnSpacing="{StaticResource SpacingS}"
                 Visibility="{x:Bind ViewModel.ShowList, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="44" />
+                    <!-- Priority, location and posted are Auto around fixed-width cells, so hiding the cells frees the room. -->
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="48" />
-                    <ColumnDefinition Width="1.1*" />
+                    <ColumnDefinition Width="1.3*" />
                     <ColumnDefinition Width="2.4*" />
-                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="108" />
-                    <ColumnDefinition Width="96" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="44" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="Prio." Style="{StaticResource PositionsColumnHeaderTextStyle}" ToolTipService.ToolTip="Priority: match score plus a freshness bonus" />
+                <TextBlock Grid.Column="0" Width="44" Visibility="{x:Bind ViewModel.ListLayout.ShowSecondaryColumns, Mode=OneWay}" Text="Prio." Style="{StaticResource PositionsColumnHeaderTextStyle}" ToolTipService.ToolTip="Priority: match score plus a freshness bonus" />
                 <TextBlock Grid.Column="1" Text="Score" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
                 <TextBlock Grid.Column="2" Text="Company" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
                 <TextBlock Grid.Column="3" Text="Title" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
-                <TextBlock Grid.Column="4" Text="Location" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
+                <TextBlock Grid.Column="4" Width="170" Visibility="{x:Bind ViewModel.ListLayout.ShowSecondaryColumns, Mode=OneWay}" Text="Location" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
                 <TextBlock Grid.Column="5" Text="Status" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
-                <TextBlock Grid.Column="6" Text="Posted" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
+                <TextBlock Grid.Column="6" Width="96" Visibility="{x:Bind ViewModel.ListLayout.ShowSecondaryColumns, Mode=OneWay}" Text="Posted" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
                 <TextBlock Grid.Column="7" Text="Docs" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
             </Grid>
 
             <ListView
                 x:Name="PositionList"
+                SizeChanged="PositionList_SizeChanged"
                 Grid.Row="2"
                 SelectionMode="Single"
                 ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
@@ -241,18 +243,21 @@
                                 </MenuFlyout>
                             </Grid.ContextFlyout>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="44" />
+                                <!-- Priority, location and posted are Auto around fixed-width cells, so hiding the cells frees the room. -->
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="48" />
-                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="1.3*" />
                                 <ColumnDefinition Width="2.4*" />
-                                <ColumnDefinition Width="1.2*" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="108" />
-                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="44" />
                             </Grid.ColumnDefinitions>
 
                             <TextBlock
                                 Grid.Column="0"
+                                Width="44"
+                                Visibility="{x:Bind Layout.ShowSecondaryColumns, Mode=OneWay}"
                                 Text="{x:Bind PriorityText, Mode=OneWay}"
                                 Style="{StaticResource PositionsCellTextStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -278,6 +283,8 @@
                                 ToolTipService.ToolTip="{x:Bind TitleToolTip, Mode=OneWay}" />
                             <TextBlock
                                 Grid.Column="4"
+                                Width="170"
+                                Visibility="{x:Bind Layout.ShowSecondaryColumns, Mode=OneWay}"
                                 Text="{x:Bind Location, Mode=OneWay}"
                                 Style="{StaticResource PositionsCellTextStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -286,7 +293,7 @@
                                 Grid.Column="5"
                                 PositionStatus="{x:Bind Status, Mode=OneWay}"
                                 Struck="{x:Bind IsClosed, Mode=OneWay}" />
-                            <Grid Grid.Column="6" ToolTipService.ToolTip="{x:Bind FreshnessToolTip, Mode=OneWay}">
+                            <Grid Grid.Column="6" Width="96" Visibility="{x:Bind Layout.ShowSecondaryColumns, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind FreshnessToolTip, Mode=OneWay}">
                                 <TextBlock
                                     Text="{x:Bind FreshnessText, Mode=OneWay}"
                                     Style="{StaticResource PositionsCellTextStyle}"

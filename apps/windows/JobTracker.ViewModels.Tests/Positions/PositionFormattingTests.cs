@@ -146,3 +146,27 @@ public class PositionFormattingTests
         Assert.Contains("", changes);
     }
 }
+
+public class PositionListLayoutTests
+{
+    [Fact]
+    public void ANarrowListHidesTheSecondaryColumns()
+    {
+        var layout = new PositionListLayout();
+        Assert.True(layout.ShowSecondaryColumns);
+        layout.Fit(PositionListLayout.CompactBelow - 1);
+        Assert.False(layout.ShowSecondaryColumns);
+        layout.Fit(0); // not measured yet: unchanged
+        Assert.False(layout.ShowSecondaryColumns);
+        layout.Fit(PositionListLayout.CompactBelow);
+        Assert.True(layout.ShowSecondaryColumns);
+    }
+
+    [Fact]
+    public void RowsShareTheListsLayout()
+    {
+        var layout = new PositionListLayout();
+        var row = new PositionRowViewModel(Fixtures.Positions[0], null, layout);
+        Assert.Same(layout, row.Layout);
+    }
+}

@@ -33,6 +33,9 @@ public sealed partial class PositionsViewModel : ObservableObject
 
     public PositionDrawerViewModel Drawer { get; }
 
+    /// <summary>Which columns of the list fit; every row shares it.</summary>
+    public PositionListLayout ListLayout { get; } = new();
+
     /// <summary>How long typing in the search box waits before querying. Tests set it to zero.</summary>
     public TimeSpan SearchDebounce { get; set; } = TimeSpan.FromMilliseconds(300);
 
@@ -293,7 +296,7 @@ public sealed partial class PositionsViewModel : ObservableObject
     private void ReplaceRows(IEnumerable<PositionRow> rows)
     {
         var selectedId = SelectedRow?.Id ?? Drawer.PositionId;
-        var list = new ObservableCollection<PositionRowViewModel>(rows.Select(r => new PositionRowViewModel(r, _clock)));
+        var list = new ObservableCollection<PositionRowViewModel>(rows.Select(r => new PositionRowViewModel(r, _clock, ListLayout)));
         _replacingRows = true;
         try
         {
@@ -329,7 +332,7 @@ public sealed partial class PositionsViewModel : ObservableObject
         else
         {
             // Not listed (shown through ShowPosition while the filters hide it): first in the list, as on macOS.
-            var added = new PositionRowViewModel(row, _clock);
+            var added = new PositionRowViewModel(row, _clock, ListLayout);
             Rows.Insert(0, added);
             OnListChanged();
             if (SelectedRow is null && Drawer.PositionId == row.id) SetSelected(added);
@@ -350,7 +353,7 @@ public sealed partial class PositionsViewModel : ObservableObject
     /// <summary>A position created with the "New position" form: first in the list, selected, drawer open.</summary>
     public async Task AddCreatedAsync(PositionDetail detail)
     {
-        var row = new PositionRowViewModel(detail.row, _clock);
+        var row = new PositionRowViewModel(detail.row, _clock, ListLayout);
         Rows.Insert(0, row);
         OnListChanged();
         SetSelected(row);

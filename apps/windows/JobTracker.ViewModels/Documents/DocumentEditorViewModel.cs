@@ -426,10 +426,13 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
         switch (detail?.Trim().ToLowerInvariant())
         {
             case "revisions":
+            case "revisions-oldest":
                 if (ShowRevisions) await LoadRevisionsAsync();
                 else ShowRevisions = true;
                 await _revisionsLoad;
-                var pick = Revisions.Count > 1 ? Revisions[1] : Revisions.FirstOrDefault();
+                var oldest = detail.Trim().EndsWith("oldest", StringComparison.OrdinalIgnoreCase);
+                var pick = oldest ? Revisions.LastOrDefault()
+                    : Revisions.Count > 1 ? Revisions[1] : Revisions.FirstOrDefault();
                 if (pick is not null) await SelectRevisionAsync(pick);
                 break;
             case "errors":

@@ -126,6 +126,7 @@
             <AutoSuggestBox
                 x:Name="SearchBox"
                 Grid.Column="0"
+                VerticalAlignment="Center"
                 PlaceholderText="Search name or alias"
                 QueryIcon="Find"
                 Text="{x:Bind ViewModel.Search, Mode=TwoWay}"

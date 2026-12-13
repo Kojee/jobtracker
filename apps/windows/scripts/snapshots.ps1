@@ -50,6 +50,7 @@ $shots = @(
     @{ Name = 'settings'; Section = 'settings' }
     @{ Name = 'editor'; Section = 'positions'; Document = 10; Screen = $true; Delay = 12 }
     @{ Name = 'editor-revisions'; Section = 'positions'; Document = 10; Detail = 'revisions'; Screen = $true; Delay = 12 }
+    @{ Name = 'editor-diff'; Section = 'positions'; Document = 10; Detail = 'revisions-oldest'; Screen = $true; Delay = 12 }
 )
 if ($Only) { $shots = $shots | Where-Object { $Only -contains $_.Name } }
 

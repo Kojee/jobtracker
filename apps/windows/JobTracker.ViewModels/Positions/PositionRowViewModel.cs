@@ -4,15 +4,35 @@ using JobTrackerCore;
 namespace JobTracker.ViewModels.Positions;
 
 /// <summary>One line of the positions list: the record plus every string and flag its template shows.</summary>
+/// <summary>Which columns the positions list shows. The page narrows it when the drawer leaves little room.</summary>
+public sealed partial class PositionListLayout : ObservableObject
+{
+    /// <summary>Below this list width the priority, location and posted columns are hidden.</summary>
+    public const double CompactBelow = 760;
+
+    /// <summary>Priority, location and posted: shown when the list is wide enough.</summary>
+    [ObservableProperty]
+    public partial bool ShowSecondaryColumns { get; set; } = true;
+
+    public void Fit(double listWidth)
+    {
+        if (listWidth > 0) ShowSecondaryColumns = listWidth >= CompactBelow;
+    }
+}
+
 public sealed partial class PositionRowViewModel : ObservableObject
 {
     private readonly Func<DateTimeOffset> _clock;
 
-    public PositionRowViewModel(PositionRow row, Func<DateTimeOffset>? clock = null)
+    public PositionRowViewModel(PositionRow row, Func<DateTimeOffset>? clock = null, PositionListLayout? layout = null)
     {
         _clock = clock ?? (() => DateTimeOffset.Now);
+        Layout = layout ?? new PositionListLayout();
         Row = row;
     }
+
+    /// <summary>Shared by every row of one list: which columns fit.</summary>
+    public PositionListLayout Layout { get; }
 
     /// <summary>The record; replacing it refreshes every derived property.</summary>
     [ObservableProperty]

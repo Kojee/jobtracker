@@ -172,7 +172,7 @@ public class ApplyViewModelTests
             Assert.False(letter.ShowPdfCommand.CanExecute(null));
             Assert.True(letter.CopyTextCommand.CanExecute(null));
             Assert.True(letter.IsCoverLetter);
-            Assert.Equal("Copy cover letter text", letter.CopyLabel);
+            Assert.Equal("Copy text", letter.CopyLabel);
             letter.CopyTextCommand.Execute(null);
             Assert.Equal(["Dear team,"], shell.Clipboard);
             Assert.Equal("Copied", letter.CopyLabel);

@@ -58,7 +58,7 @@ public sealed partial class ApplyDocumentViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CopyLabel))]
     public partial bool Copied { get; set; }
 
-    public string CopyLabel => Copied ? "Copied" : "Copy cover letter text";
+    public string CopyLabel => Copied ? "Copied" : "Copy text";
 
     public string AutomationName => HasDocument
         ? $"{Label}: {StatusLabel}{(HasPages ? ", " + PagesText : "")}"

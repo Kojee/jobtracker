@@ -11,7 +11,7 @@
 
     <Page.Resources>
         <!-- Label column of the key/value rows. -->
-        <x:Double x:Key="ConnectLabelWidth">120</x:Double>
+        <GridLength x:Key="ConnectLabelWidth">120</GridLength>
         <Style x:Key="ConnectLabelTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />

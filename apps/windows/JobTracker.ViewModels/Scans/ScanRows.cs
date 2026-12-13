@@ -48,10 +48,10 @@ public sealed record ScanRunMetrics(ScanMetric Companies, ScanMetric Auto, ScanM
 {
     public static ScanRunMetrics From(ScanSummary s) => new(
         new("Companies", s.Companies.ToString()),
-        new("Parsed automatically", s.Auto.ToString()),
+        new("Auto-parsed", s.Auto.ToString()),
         new("Needs review", s.NeedsReview.ToString(), Tone: s.NeedsReview > 0 ? StatusTone.Attention : StatusTone.Muted),
         new("Errors", s.Errors.ToString(), Tone: s.Errors > 0 ? StatusTone.Negative : StatusTone.Muted),
-        new("New positions (auto)", s.NewPositionsAuto.ToString(),
+        new("New (auto)", s.NewPositionsAuto.ToString(),
             Tone: s.NewPositionsAuto > 0 ? StatusTone.Positive : StatusTone.Muted));
 
     public static readonly ScanRunMetrics Empty = From(default);

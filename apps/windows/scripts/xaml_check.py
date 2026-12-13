@@ -276,6 +276,54 @@ def winui_keys(packages_props):
     return keys
 
 
+XAML_LANGUAGE = "http://schemas.microsoft.com/winfx/2006/xaml"
+DOUBLE_PROPERTIES = {"Width", "Height", "MinWidth", "MaxWidth", "MinHeight", "MaxHeight", "Spacing", "RowSpacing",
+                     "ColumnSpacing", "FontSize", "Opacity"}
+THICKNESS_PROPERTIES = {"Margin", "Padding", "BorderThickness"}
+BRUSH_PROPERTIES = {"Foreground", "Background", "BorderBrush", "Fill", "Stroke"}
+
+
+def expected_resource(element, attr):
+    """The kind of resource a property takes, for the properties where a wrong kind only fails when the page loads
+    (the XAML compiler accepts it): e.g. an x:Double given to ColumnDefinition.Width, which is a GridLength."""
+    if (element, attr) in (("ColumnDefinition", "Width"), ("RowDefinition", "Height")):
+        return "GridLength"
+    if attr in DOUBLE_PROPERTIES:
+        return "Double"
+    if attr in THICKNESS_PROPERTIES:
+        return "Thickness"
+    if attr == "CornerRadius":
+        return "CornerRadius"
+    if attr in BRUSH_PROPERTIES:
+        return "Brush"
+    if attr == "Style":
+        return "Style"
+    return None
+
+
+def check_resource_kinds(files):
+    kinds = {}
+    for f in files:
+        for element in f.root.iter():
+            key = element.attrib.get("{%s}Key" % XAML_LANGUAGE)
+            if key and isinstance(element.tag, str):
+                kinds[key] = element.tag.split("}")[-1]
+    for f in files:
+        for element in f.root.iter():
+            if not isinstance(element.tag, str):
+                continue
+            local = element.tag.split("}")[-1]
+            for attr, value in element.attrib.items():
+                match = re.match(r"^\{(?:StaticResource|ThemeResource)\s+([^}\s]+)\s*\}$", value.strip())
+                if not match or attr.startswith("{") or match.group(1) not in kinds:
+                    continue
+                expected, kind = expected_resource(local, attr), kinds[match.group(1)]
+                if expected is None or kind == expected or (expected == "Brush" and kind.endswith("Brush")):
+                    continue
+                error(f.rel, f"{local}.{attr} takes a {expected}, but resource '{match.group(1)}' is a {kind} "
+                             "(this compiles and then fails when the page loads)")
+
+
 def main():
     app_dir, out_dir, packages_props = sys.argv[1:4]
     os.makedirs(out_dir, exist_ok=True)
@@ -297,6 +345,7 @@ def main():
         walk(f, root, prefixes, None, False, None, None)
         files.append(f)
 
+    check_resource_kinds(files)
     app_keys = set().union(*(f.keys for f in files)) if files else set()
     framework_keys = winui_keys(packages_props)
     for f in files:
