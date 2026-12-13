@@ -182,6 +182,22 @@ signing, notarization, Sparkle, Tectonic cache handling, first-run import from t
 Package 23 shell, then 24 to 29 one view each over the same core, WebView2 for editor and PDF, then package 30
 MSIX packaging and signing.
 
+Status (2026-12-13), on branch `wave4/windows`, not merged into `main`:
+
+- Packages 23 to 30 are written: `apps/windows` (WinUI 3, .NET 10, core through `uniffi-bindgen-cs`), all eight
+  sections and the CodeMirror/WebView2 document editor, MSIX packaging with the Tectonic sidecar. View models
+  are a portable project tested on macOS against the real core (411 tests); `scripts/check-app.sh` type-checks
+  the app's C# and XAML names without Windows. See `apps/windows/README.md`.
+- Verified on a Windows runner (`.github/workflows/windows.yml`): the core test suite; the app build; all 11
+  demo documents compile with the bundled Tectonic; a screenshot of every page on `seed-demo` data, each one
+  inspected; the self-signed MSIX installs, starts through its alias, serves `/health`, keeps its data in the
+  real `%LOCALAPPDATA%` and leaves it there after uninstall.
+- Not verified: anything by hand on a real Windows machine (keyboard, dialogs, drag and drop, high DPI, dark
+  theme), the browser extension and an agent against the Windows server, a compile started from the installed
+  package, arm64.
+- Open: a real signing certificate (or the Store) and an update feed URL for `package.ps1 -UpdateUrl`; the
+  server stops when the window closes (no tray); first-run import from the Django data folder.
+
 ## Wave 5: product layer
 
 Licensing (one-time purchase, local key check), website, per-client connection docs, trial mode. Not started until
