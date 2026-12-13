@@ -45,8 +45,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { global-json-file: apps/windows/global.json }
 
-      - name: Cache uniffi-bindgen-cs
-        uses: actions/cache@v4
+      # Restore and save as separate steps: the plain cache action only saves when the whole job succeeds.
+      - name: Restore uniffi-bindgen-cs
+        id: bindgen-cache
+        uses: actions/cache/restore@v4
         with:
           path: apps/windows/.tools
           key: uniffi-bindgen-cs-${{ runner.os }}-${{ env.UNIFFI_BINDGEN_CS_TAG }}
@@ -54,17 +56,32 @@ jobs:
       - name: Build the Rust core and generate the C# bindings
         run: apps/windows/scripts/build-core.ps1 -Arch x64 -Configuration Release
 
+      - name: Save uniffi-bindgen-cs
+        if: steps.bindgen-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: apps/windows/.tools
+          key: ${{ steps.bindgen-cache.outputs.cache-primary-key }}
+
       - name: View model tests (against the real core)
         run: dotnet test apps/windows/JobTracker.ViewModels.Tests -c Release --logger "trx;LogFileName=tests.trx" --results-directory out/tests
 
-      - name: Cache the bundled LaTeX engine
-        uses: actions/cache@v4
+      - name: Restore the bundled LaTeX engine
+        id: tectonic-cache
+        uses: actions/cache/restore@v4
         with:
           path: apps/windows/Core/tectonic
           key: tectonic-${{ runner.os }}-${{ hashFiles('apps/windows/scripts/fetch-tectonic.ps1', 'apps/windows/scripts/tectonic-seed*.tex') }}
 
       - name: Stage Tectonic and its package cache
         run: apps/windows/scripts/fetch-tectonic.ps1 -Arch x64
+
+      - name: Save the bundled LaTeX engine
+        if: steps.tectonic-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: apps/windows/Core/tectonic
+          key: ${{ steps.tectonic-cache.outputs.cache-primary-key }}
 
       - name: Build the app (unpackaged)
         run: >
