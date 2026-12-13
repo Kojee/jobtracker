@@ -1,0 +1,225 @@
+<!doctype html>
+<!--
+  Source editor of the Windows document editor window (Pages/Documents/DocumentEditorWindow.xaml.cs), hosted in
+  WebView2 and served from https://editor.jobtracker.example/ (a virtual host mapped to <app folder>\Web).
+  Modelled on the macOS page (apps/macos/JobTracker/Views/Documents/Resources/DocumentEditor.html); the CodeMirror
+  bundle is the macOS one, copied next to this file by JobTracker.App.csproj. It exposes CodeMirror 6 as the global
+  `CM` (rebuild recipe: see the macOS page).
+
+  Bridge (window.chrome.webview), the macOS protocol carried as messages. The C# side is
+  JobTracker.ViewModels/Documents/EditorProtocol.cs, which validates everything this page posts.
+    page -> app  postMessage({type: "ready"} | {type: "dirty", dirty} | {type: "cursor", line} | {type: "save"}
+                 | {type: "compile"} | {type: "close"} | {type: "result", id, value} | {type: "error", message})
+    app -> page  PostWebMessageAsJson({cmd: ...}), received as a 'message' event:
+                 setText {text, latex}       new document, clean, history reset
+                 markSaved {text}            the saved text becomes the clean baseline
+                 setErrorLines {lines}       red background on those lines
+                 goToLine {line}             select and scroll to line n, focus
+                 focus
+                 getText {id}                answered with {type: "result", id, value: text}
+                 replaceFirst {id, find, replacement}   one edit as if typed (undoable); answered with true/false
+  Light/dark: prefers-color-scheme, which the app sets from the window's theme (CoreWebView2Profile.PreferredColorScheme).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<style>
+  :root { color-scheme: light dark; --bg: #ffffff; --gutter: #f5f5f5; --gutter-fg: #8a8a8a; --border: #e5e5e5;
+          --active: rgba(0, 95, 184, .06); --error: rgba(196, 43, 28, .16); --sel: rgba(0, 95, 184, .22); --fg: #1a1a1a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1f1f1f; --gutter: #262626; --gutter-fg: #707070; --border: #3a3a3a; --fg: #e6e6e6;
+            --active: rgba(255, 255, 255, .05); --error: rgba(255, 153, 164, .24); --sel: rgba(96, 205, 255, .30); }
+  }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; }
+  #host { height: 100%; }
+  #failed { display: none; padding: 12px; font: 13px "Segoe UI", sans-serif; }
+  .cm-editor { height: 100%; background: var(--bg); }
+  .cm-editor.cm-focused { outline: none; }
+  .cm-scroller { font-family: "Cascadia Mono", "Cascadia Code", Consolas, monospace; font-size: 13px; line-height: 1.5; }
+  .cm-gutters { background: var(--gutter); color: var(--gutter-fg); border-right: 1px solid var(--border); }
+  .cm-activeLine { background: var(--active); }
+  .cm-activeLineGutter { background: var(--active); }
+  .cm-error-line { background: var(--error) !important; }
+  .cm-selectionBackground, .cm-focused .cm-selectionBackground { background: var(--sel) !important; }
+  .cm-panels { background: var(--gutter); border-color: var(--border); color: var(--fg); }
+  .cm-panels input, .cm-panels button { font: 12px "Segoe UI", sans-serif; }
+  .cm-content { padding: 6px 0; }
+  .cm-line { padding: 0 10px 0 6px; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<div id="failed">The source editor could not start. Close this window and open the document again.</div>
+<script>
+  // Before anything else, so a failure to load the bundle is reported too.
+  (function () {
+    const bridge = window.chrome && window.chrome.webview
+    window.__post = (msg) => { try { if (bridge) bridge.postMessage(msg) } catch (e) { /* host gone */ } }
+    window.addEventListener('error', (e) => {
+      window.__post({ type: 'error', message: String((e && e.message) || 'script error') + (e && e.filename ? ' (' + e.filename + ':' + e.lineno + ')' : '') })
+    })
+  })()
+</script>
+<script src="codemirror.bundle.js"></script>
+<script>
+(function () {
+  const post = window.__post
+  if (typeof CM === 'undefined') {
+    document.getElementById('failed').style.display = 'block'
+    post({ type: 'error', message: 'codemirror.bundle.js did not load' })
+    return
+  }
+  const t = CM.tags
+  const light = CM.HighlightStyle.define([
+    { tag: t.tagName, color: '#0b54b8' },
+    { tag: t.keyword, color: '#a626a4' },
+    { tag: t.atom, color: '#b45309' },
+    { tag: [t.string, t.special(t.string)], color: '#15803d' },
+    { tag: t.number, color: '#b45309' },
+    { tag: t.comment, color: '#6e6e6e', fontStyle: 'italic' },
+    { tag: t.bracket, color: '#6b7280' },
+    { tag: [t.variableName, t.special(t.variableName)], color: '#0e7490' },
+    { tag: t.invalid, color: '#dc2626' },
+  ])
+  const dark = CM.HighlightStyle.define([
+    { tag: t.tagName, color: '#6cb6ff' },
+    { tag: t.keyword, color: '#d2a8ff' },
+    { tag: t.atom, color: '#f0b072' },
+    { tag: [t.string, t.special(t.string)], color: '#7ee787' },
+    { tag: t.number, color: '#f0b072' },
+    { tag: t.comment, color: '#8b949e', fontStyle: 'italic' },
+    { tag: t.bracket, color: '#9ca3af' },
+    { tag: [t.variableName, t.special(t.variableName)], color: '#56d4dd' },
+    { tag: t.invalid, color: '#ff7b72' },
+  ])
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  const themeSlot = new CM.Compartment()
+  const themeExt = () => [CM.syntaxHighlighting(media.matches ? dark : light), CM.EditorView.theme({}, { dark: media.matches })]
+
+  // Red background on lines with compile errors.
+  const setErrors = CM.StateEffect.define()
+  const errorLine = CM.Decoration.line({ class: 'cm-error-line' })
+  const errorField = CM.StateField.define({
+    create: () => CM.Decoration.none,
+    update(deco, tr) {
+      deco = deco.map(tr.changes)
+      for (const e of tr.effects) if (e.is(setErrors)) deco = e.value
+      return deco
+    },
+    provide: (f) => CM.EditorView.decorations.from(f),
+  })
+
+  let baseline = ''
+  let lastDirty = null
+  let lastLine = null
+  let dirtyTimer = null
+  const reportDirty = () => {
+    clearTimeout(dirtyTimer)
+    dirtyTimer = setTimeout(() => {
+      const dirty = view.state.doc.toString() !== baseline
+      if (dirty !== lastDirty) { lastDirty = dirty; post({ type: 'dirty', dirty }) }
+    }, 120)
+  }
+
+  const extensions = (latex) => [
+    CM.lineNumbers(), CM.highlightActiveLineGutter(), CM.highlightActiveLine(), CM.drawSelection(),
+    CM.history(), CM.bracketMatching(), CM.search({ top: true }), CM.highlightSelectionMatches(),
+    CM.EditorView.lineWrapping,
+    themeSlot.of(themeExt()),
+    ...(latex ? [CM.StreamLanguage.define(CM.stex)] : []),
+    CM.keymap.of([
+      // Ctrl+S / Ctrl+B / Ctrl+W: the window's own shortcuts do not see keys pressed inside the web view.
+      { key: 'Mod-s', preventDefault: true, run: () => { post({ type: 'save' }); return true } },
+      { key: 'Mod-b', preventDefault: true, run: () => { post({ type: 'compile' }); return true } },
+      { key: 'Mod-w', preventDefault: true, run: () => { post({ type: 'close' }); return true } },
+      CM.indentWithTab, ...CM.searchKeymap, ...CM.defaultKeymap, ...CM.historyKeymap,
+    ]),
+    CM.EditorView.updateListener.of((u) => {
+      if (u.docChanged) reportDirty()
+      if (u.selectionSet || u.docChanged) {
+        const line = u.state.doc.lineAt(u.state.selection.main.head).number
+        if (line !== lastLine) { lastLine = line; post({ type: 'cursor', line }) }
+      }
+    }),
+    errorField,
+  ]
+
+  const view = new CM.EditorView({ parent: document.getElementById('host'),
+    state: CM.EditorState.create({ doc: '', extensions: extensions(true) }) })
+  media.addEventListener('change', () => view.dispatch({ effects: themeSlot.reconfigure(themeExt()) }))
+
+  const editor = {
+    setText(text, latex) {
+      baseline = text
+      lastLine = null
+      view.setState(CM.EditorState.create({ doc: text, extensions: extensions(latex !== false) }))
+      lastDirty = false
+      post({ type: 'dirty', dirty: false })
+    },
+    getText() { return view.state.doc.toString() },
+    markSaved(text) {
+      baseline = typeof text === 'string' ? text : view.state.doc.toString()
+      lastDirty = null
+      reportDirty()
+    },
+    setErrorLines(lines) {
+      const doc = view.state.doc
+      const ranges = [...new Set(Array.isArray(lines) ? lines : [])]
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= doc.lines).sort((a, b) => a - b)
+        .map((n) => errorLine.range(doc.line(n).from))
+      view.dispatch({ effects: setErrors.of(CM.Decoration.set(ranges)) })
+    },
+    goToLine(n) {
+      if (!Number.isInteger(n) || n < 1) return
+      const doc = view.state.doc
+      const line = doc.line(Math.min(n, doc.lines))
+      view.dispatch({ selection: { anchor: line.from, head: line.to },
+                      effects: CM.EditorView.scrollIntoView(line.from, { y: 'center' }) })
+      view.focus()
+    },
+    focus() { view.focus() },
+    replaceFirst(find, replacement) {
+      if (typeof find !== 'string' || find === '' || typeof replacement !== 'string') return false
+      const at = view.state.doc.toString().indexOf(find)
+      if (at < 0) return false
+      view.dispatch({ changes: { from: at, to: at + find.length, insert: replacement } })
+      return true
+    },
+  }
+  // For debugging in DevTools (debug builds only); the app talks through messages.
+  window.editor = editor
+
+  const handle = (msg) => {
+    if (!msg || typeof msg !== 'object' || typeof msg.cmd !== 'string') return
+    switch (msg.cmd) {
+      case 'setText': if (typeof msg.text === 'string') editor.setText(msg.text, msg.latex); break
+      case 'markSaved': editor.markSaved(msg.text); break
+      case 'setErrorLines': editor.setErrorLines(msg.lines); break
+      case 'goToLine': editor.goToLine(msg.line); break
+      case 'focus': editor.focus(); break
+      case 'getText': post({ type: 'result', id: msg.id, value: editor.getText() }); break
+      case 'replaceFirst': post({ type: 'result', id: msg.id, value: editor.replaceFirst(msg.find, msg.replacement) }); break
+      default: post({ type: 'error', message: 'unknown command ' + msg.cmd })
+    }
+  }
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener('message', (e) => {
+      try {
+        handle(e.data)
+      } catch (err) {
+        post({ type: 'error', message: 'command ' + (e.data && e.data.cmd) + ' failed: ' + err })
+        // A request must still be answered, or the app waits for its timeout.
+        if (e.data && typeof e.data.id === 'number') post({ type: 'result', id: e.data.id, value: null })
+      }
+    })
+  }
+  // Keep the page from being replaced by a dropped file (the app also refuses the navigation).
+  window.addEventListener('dragover', (e) => { if (!e.target.closest || !e.target.closest('.cm-content')) e.preventDefault() })
+  window.addEventListener('drop', (e) => { if (!e.target.closest || !e.target.closest('.cm-content')) e.preventDefault() })
+  post({ type: 'ready' })
+})()
+</script>
+</body>
+</html>
