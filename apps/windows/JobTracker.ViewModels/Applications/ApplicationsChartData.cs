@@ -34,19 +34,19 @@ public sealed class ApplicationsChartData
     /// <summary>How many date labels the horizontal axis aims for.</summary>
     public const int DesiredDateLabels = 8;
 
-    public IReadOnlyList<ApplicationsChartBar> Bars { get; init; } = []
+    public IReadOnlyList<ApplicationsChartBar> Bars { get; init; } = [];
     /// <summary>The largest stacked total of the visible series.</summary>
     public int MaxTotal { get; init; }
     /// <summary>The value at the top of the chart: a multiple of <see cref="TickStep"/>, at least <see cref="MaxTotal"/>.</summary>
     public int AxisMax { get; init; }
     public int TickStep { get; init; }
     /// <summary>Bottom to top, 0 first, <see cref="AxisMax"/> last.</summary>
-    public IReadOnlyList<ApplicationsAxisTick> Ticks { get; init; } = []
-    public IReadOnlyList<ApplicationsAxisLabel> DateLabels { get; init; } = []
+    public IReadOnlyList<ApplicationsAxisTick> Ticks { get; init; } = [];
+    public IReadOnlyList<ApplicationsAxisLabel> DateLabels { get; init; } = [];
     /// <summary>The chart as text for screen readers: "Applications per day, last 30 days".</summary>
-    public string AccessibleName { get; init; } = ""
+    public string AccessibleName { get; init; } = "";
     /// <summary>Totals over the range, every series: "5 applied, 2 interviewed, 1 rejected".</summary>
-    public string Summary { get; init; } = ""
+    public string Summary { get; init; } = "";
 
     /// <summary>Number of gridline intervals (<see cref="AxisMax"/> / <see cref="TickStep"/>).</summary>
     public int Intervals => AxisMax / TickStep;
