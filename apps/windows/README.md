@@ -74,6 +74,8 @@ in `JobTrackerCore`.
   place for it, otherwise `core.Report(error)` (the window's banner). Never swallow one.
 - No `ConfigureAwait(false)`: continuations must return to the UI thread.
 - After a change that moves the sidebar counters, `await core.RefreshStatsAsync()`.
+- No `required` members on types a page can bind to: WinUI's generated type information constructs them with
+  `new T()`, and that only fails in the Windows build. Give properties defaults instead.
 - Core records have camelCase properties (`row.companyName`); wrap rows the UI edits or decorates in a view-model
   class instead of binding to records with logic in XAML.
 - Tests (`JobTracker.ViewModels.Tests/<Page>/`): `FakeCoreClient` + `Fixtures` for behaviour, `TempData` for a

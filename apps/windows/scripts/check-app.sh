@@ -6,6 +6,13 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 python3 "$here/scripts/xaml_check.py" "$here/JobTracker.App" "$here/JobTracker.App.Check/obj/xaml" "$here/Directory.Packages.props"
+# WinUI generates `new T()` for every type with a public parameterless constructor that XAML can reach (bound
+# property types included); `required` members make that generated code fail to compile, on Windows only.
+if grep -rnE '^[[:space:]]*public required ' "$here/JobTracker.ViewModels" "$here/JobTracker.App" --include='*.cs' \
+    --exclude-dir=obj --exclude-dir=bin; then
+  echo "check-app: error: no 'required' members in view-model or app types (see README, Conventions)" >&2
+  exit 1
+fi
 cd "$here/JobTracker.App.Check"
 dotnet restore -v q --nologo >/dev/null
 # Compile only: the later build steps (resource packing) need Windows tools.
