@@ -88,13 +88,20 @@ jobs:
           dotnet build apps/windows/JobTracker.App -c Release -p:Platform=x64
           -p:WindowsPackageType=None -bl:out/logs/app-build.binlog
 
-      - name: Demo data
+      - name: Demo data (and compile its documents with the bundled Tectonic)
         shell: pwsh
         run: |
           $cli = 'apps/windows/Core/native/win-x64/jobtracker.exe'
-          New-Item -ItemType Directory -Force out/demo-data | Out-Null
-          & $cli --data-dir out/demo-data seed-demo
-          if ($LASTEXITCODE -ne 0) { Write-Warning 'seed-demo is not available: screenshots will show an empty data folder'; $global:LASTEXITCODE = 0 }
+          $tectonic = (Resolve-Path 'apps/windows/Core/tectonic/win-x64').Path
+          New-Item -ItemType Directory -Force out/demo-data, out/tectonic-cache | Out-Null
+          Expand-Archive (Join-Path $tectonic 'cache.zip') -DestinationPath out/tectonic-cache -Force
+          $env:JOBTRACKER_TECTONIC = Join-Path $tectonic 'tectonic.exe'
+          $env:TECTONIC_CACHE_DIR = (Resolve-Path out/tectonic-cache).Path
+          $summary = & $cli --data-dir out/demo-data seed-demo --compile | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "seed-demo failed ($LASTEXITCODE)" }
+          Write-Host $summary
+          $compiled = ($summary | ConvertFrom-Json).compiled
+          if ($compiled.failed.Count -gt 0 -or $compiled.ok -eq 0) { throw "Documents did not compile on Windows: $($compiled | ConvertTo-Json -Depth 5 -Compress)" }
           & $cli --data-dir out/demo-data status
 
       - name: Screenshots of every page

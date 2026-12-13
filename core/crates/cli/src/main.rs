@@ -115,6 +115,9 @@ enum Cmd {
         /// Add the demo data even when the folder already has companies or positions (nothing is deleted).
         #[arg(long)]
         force: bool,
+        /// Compile every document at the end (needs Tectonic; documents that fail keep their error).
+        #[arg(long)]
+        compile: bool,
     },
 }
 
@@ -155,7 +158,7 @@ fn main() -> anyhow::Result<()> {
 
     let out: Value = match cli.cmd {
         Cmd::ImportDjango { path, replace } => import_django::run(&core, &path, replace)?,
-        Cmd::SeedDemo { today, force } => seed_demo::run(&core, today, force)?,
+        Cmd::SeedDemo { today, force, compile } => seed_demo::run(&core, today, force, compile)?,
         Cmd::Fetch { url } => {
             let detected = adapters::detect_adapter(&url);
             eprintln!("adapter: {} {:?}", detected.adapter, detected.config);

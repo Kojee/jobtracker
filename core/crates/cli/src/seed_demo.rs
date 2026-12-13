@@ -15,7 +15,7 @@ use model::positions::{NewPosition, PositionPatch};
 use model::Db;
 use rusqlite::types::Value as SqlValue;
 use serde_json::{json, Value};
-use types::domain::{DocumentKind, Id, PositionStatus, ScanSummary, SnapshotStatus, Source};
+use types::domain::{DocumentKind, DocumentStatus, Id, PositionStatus, ScanSummary, SnapshotStatus, Source};
 
 mod data;
 
@@ -63,7 +63,10 @@ impl RevisionPlan {
 
 /// Seed the demo dataset. Refuses when the database already has companies or positions, unless `force` (which
 /// adds on top and never changes or deletes existing rows, except linking demo skills that already exist).
-pub fn run(core: &mcp::Core, today: Option<NaiveDate>, force: bool) -> anyhow::Result<Value> {
+///
+/// With `compile`, every document is compiled at the end (needs Tectonic, and the network unless its cache already
+/// has the packages); a document that does not compile keeps its error status and seeding still succeeds.
+pub fn run(core: &mcp::Core, today: Option<NaiveDate>, force: bool, compile: bool) -> anyhow::Result<Value> {
     let db = &core.db;
     let (companies, positions) = (count(db, "company")?, count(db, "position")?);
     if (companies > 0 || positions > 0) && !force {
@@ -94,16 +97,43 @@ pub fn run(core: &mcp::Core, today: Option<NaiveDate>, force: bool) -> anyhow::R
     redate_companies(db, &clock, &company_ids)?;
     redate_revisions(db, &revs)?;
 
+    let compiled = if compile { Some(compile_all(core)?) } else { None };
+
     let mut tables = serde_json::Map::new();
     for t in TABLES {
         tables.insert((*t).to_string(), json!(count(db, t)?));
     }
-    Ok(json!({
+    let mut out = json!({
         "today": clock.anchor.date_naive().to_string(),
         "tables": tables,
         "applications": model::services::applications(db)?.len(),
         "apply_queue": model::positions::ready_queue(db)?.len(),
-    }))
+    });
+    if let Some(compiled) = compiled {
+        out["compiled"] = compiled;
+    }
+    Ok(out)
+}
+
+/// Compile every document; returns how many compiled and the first error of those that did not.
+fn compile_all(core: &mcp::Core) -> anyhow::Result<Value> {
+    let ids: Vec<Id> = core.db.with(|c| {
+        let mut statement = c.prepare("SELECT id FROM document ORDER BY id")?;
+        let rows = statement.query_map([], |r| r.get(0))?;
+        rows.collect::<Result<Vec<Id>, _>>()
+    })?;
+    let docs = core.documents();
+    let (mut ok, mut failed) = (0, Vec::new());
+    for id in ids {
+        let doc = docs.compile_document(id)?;
+        if doc.status == DocumentStatus::Ok {
+            ok += 1;
+        } else {
+            let first = doc.errors.first().map(|e| e.message.clone()).unwrap_or_default();
+            failed.push(json!({ "document": id, "error": first }));
+        }
+    }
+    Ok(json!({ "ok": ok, "failed": failed }))
 }
 
 fn count(db: &Db, table: &str) -> anyhow::Result<i64> {
