@@ -13,3 +13,5 @@
 /apps/macos/Core/JobTrackerCore.xcframework/
 /apps/macos/Core/Generated/
 /apps/macos/Core/.build/
+# Tectonic release binary bundled into the app (apps/macos/scripts/fetch-tectonic.sh)
+/apps/macos/Core/Tectonic/

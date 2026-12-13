@@ -2,7 +2,7 @@ import XCTest
 @testable import JobTracker
 
 /// Runs against a real data folder only when `JOBTRACKER_DATA_DIR` is set, e.g.
-///   TEST_RUNNER_JOBTRACKER_DATA_DIR=/tmp/jt-shell xcodebuild test -scheme JobTracker
+///   TEST_RUNNER_JOBTRACKER_DATA_DIR=$PWD/../../data/dev xcodebuild test -scheme JobTracker
 /// (xcodebuild forwards `TEST_RUNNER_*` variables to the test process without the prefix).
 @MainActor
 final class CoreIntegrationTests: XCTestCase {

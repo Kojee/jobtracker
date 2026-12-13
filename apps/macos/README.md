@@ -10,6 +10,7 @@ One-time: `brew install xcodegen` (Xcode 16 and the Rust toolchain from `rust-to
 ```sh
 apps/macos/scripts/build-core.sh            # Rust ffi crate (debug) -> Core/JobTrackerCore.xcframework
                                             #   + Core/Generated/JobTrackerCore.swift; add --release for an optimised core
+apps/macos/scripts/fetch-tectonic.sh        # once: the LaTeX engine bundled into the app -> Core/Tectonic/tectonic
 cd apps/macos
 xcodegen generate                           # project.yml -> JobTracker.xcodeproj (git-ignored)
 xcodebuild -scheme JobTracker -configuration Debug -derivedDataPath DerivedData build
@@ -20,21 +21,48 @@ Re-run `build-core.sh` after any change under `core/`. The Xcode build has a "Ch
 the core was never built and warns when Rust sources are newer than the XCFramework; it does not run cargo itself.
 Re-run `xcodegen generate` after adding or removing Swift files.
 
-## Run against real data
+Tectonic (LaTeX): the "Bundle Tectonic" build phase copies `Core/Tectonic/tectonic` (the official self-contained
+release binary, version and checksum pinned in `fetch-tectonic.sh`) to `JobTracker.app/Contents/Helpers`, so the app
+compiles CVs without `brew install tectonic`. The core looks for `$JOBTRACKER_TECTONIC`, then that bundled binary,
+then `tectonic` on PATH, then Homebrew. Without the fetch step the build only warns and the app falls back to an
+installed Tectonic. The first compile on a Mac still downloads about 55 MB of LaTeX packages into
+`~/Library/Caches/Tectonic` (one to two minutes, network needed).
+
+## Install (daily use)
+
+From the repo root:
 
 ```sh
-cargo run -p jobtracker-cli -- --data-dir /tmp/jt-shell import-django ~/repos/job-app/data
-open --env JOBTRACKER_DATA_DIR=/tmp/jt-shell apps/macos/DerivedData/Build/Products/Debug/JobTracker.app
+make install    # release core + Tectonic + app, quits a running JobTracker, copies it to /Applications
+make plugin     # once: point Claude Code's jobtracker plugin at /Applications/JobTracker.app (re-enter the token after)
+make run        # or launch it from Finder / Spotlight / the Dock
 curl http://127.0.0.1:47831/health          # the app starts the extension/MCP server at launch, stops it on quit
 ```
 
-Data folder: `JOBTRACKER_DATA_DIR` (environment), else `-JOBTRACKER_DATA_DIR <path>` as a launch argument, else
-`~/Library/Application Support/JobTracker`. (`open` does not pass your shell environment; use `--env`.)
+The installed app is launched without an override, so it uses `~/Library/Application Support/JobTracker`.
+That folder holds your real data: never point a development build at it, and never keep real data under `/tmp`
+(macOS and cleanup tools delete files there; a running app keeps working on the deleted file until it quits).
+
+Data folder: `JOBTRACKER_DATA_DIR` (environment), else `-JOBTRACKER_DATA_DIR <path>` as a launch argument or user
+default, else `~/Library/Application Support/JobTracker`. (`open` does not pass your shell environment; use `--env`.)
+
+## Run a development build
+
+Use a separate, durable data folder, e.g. `data/dev` at the repo root (git-ignored), seeded from a copy of the real
+one while the installed app is quit:
+
+```sh
+mkdir -p data && cp -R ~/Library/Application\ Support/JobTracker data/dev
+open --env JOBTRACKER_DATA_DIR="$PWD/data/dev" apps/macos/DerivedData/Build/Products/Debug/JobTracker.app
+```
+
+Quit the installed app first: both builds serve on port 47831. (A fresh folder can also be filled from the old
+Django app: `cargo run -p jobtracker-cli -- --data-dir data/dev import-django ~/repos/job-app/data`.)
 
 Checking a screen without screen-recording permission (agents, scripts):
 
 ```sh
-open -W --env JOBTRACKER_DATA_DIR=/tmp/jt-shell --env JOBTRACKER_SECTION=apply \
+open -W --env JOBTRACKER_DATA_DIR="$PWD/data/dev" --env JOBTRACKER_SECTION=apply \
      --env JOBTRACKER_SNAPSHOT=/tmp/apply.png --env JOBTRACKER_SNAPSHOT_QUIT=1 path/to/JobTracker.app
 ```
 
@@ -45,7 +73,7 @@ open -W --env JOBTRACKER_DATA_DIR=/tmp/jt-shell --env JOBTRACKER_SECTION=apply \
 ```sh
 cd apps/macos
 xcodebuild test -scheme JobTracker -derivedDataPath DerivedData
-TEST_RUNNER_JOBTRACKER_DATA_DIR=/tmp/jt-shell xcodebuild test -scheme JobTracker -derivedDataPath DerivedData
+TEST_RUNNER_JOBTRACKER_DATA_DIR="$PWD/../../data/dev" xcodebuild test -scheme JobTracker -derivedDataPath DerivedData
 ```
 
 The second form also runs `CoreIntegrationTests` (skipped otherwise). The test host app does not open a data
@@ -56,6 +84,7 @@ folder or start the server.
 ```
 project.yml                 XcodeGen spec (app + JobTrackerTests); all .swift under JobTracker/ is included
 scripts/build-core.sh       Rust -> XCFramework + Swift bindings;  scripts/check-core.sh: pre-build check
+scripts/fetch-tectonic.sh   pinned Tectonic release binary -> Core/Tectonic/ (bundled as Contents/Helpers/tectonic)
 Core/                       generated, git-ignored
 JobTracker/App/             JobTrackerApp + AppDelegate (core lifecycle), RootView (NavigationSplitView),
                             SidebarItem (pages), CoreEnvironment (\.core), DebugLaunchOptions

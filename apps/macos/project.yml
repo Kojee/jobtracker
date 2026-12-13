@@ -42,6 +42,22 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           "${PROJECT_DIR}/scripts/check-core.sh"
+    postBuildScripts:
+      # The LaTeX engine as a helper executable (scripts/fetch-tectonic.sh downloads it; git-ignored). Signed here
+      # with the app's identity: Xcode signs the bundle after this phase and seals the helper in.
+      - name: Bundle Tectonic
+        basedOnDependencyAnalysis: false
+        script: |
+          SRC="${PROJECT_DIR}/Core/Tectonic/tectonic"
+          DEST="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Helpers"
+          if [ ! -x "$SRC" ]; then
+            echo "warning: Tectonic is not bundled (run apps/macos/scripts/fetch-tectonic.sh); the app will look for one on PATH and in Homebrew."
+            rm -rf "$DEST"
+            exit 0
+          fi
+          mkdir -p "$DEST"
+          cp -f "$SRC" "$DEST/tectonic"
+          codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$DEST/tectonic"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.marcofilippozzi.jobtracker
