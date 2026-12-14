@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="JobTracker.UI.Pages.SkillsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:JobTracker.UI.Controls"
+    xmlns:local="using:JobTracker.UI.Pages"
+    xmlns:vm="using:JobTracker.ViewModels.Skills"
+    KeyboardAcceleratorPlacementMode="Hidden">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Modifiers="Control" Key="F" Invoked="SearchAccelerator_Invoked" />
+        <KeyboardAccelerator Modifiers="Control" Key="R" Invoked="ReloadAccelerator_Invoked" />
+    </Page.KeyboardAccelerators>
+
+    <Page.Resources>
+        <Style x:Key="SkillListItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="12,0,12,0" />
+        </Style>
+        <Style x:Key="SkillHeaderButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,4,0,4" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="SkillHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Title, include closed, reload. -->
+        <Grid Grid.Row="0" Margin="{StaticResource PageHeaderMargin}" ColumnSpacing="{StaticResource SpacingM}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Skills in demand" Style="{StaticResource PageTitleTextBlockStyle}" />
+            <CheckBox
+                Grid.Column="1"
+                Content="Include closed positions"
+                IsChecked="{x:Bind ViewModel.IncludeClosed, Mode=TwoWay}"
+                ToolTipService.ToolTip="Also count the skills of positions that are no longer open" />
+            <Button
+                Grid.Column="2"
+                Style="{StaticResource SubtleIconButtonStyle}"
+                Command="{x:Bind ViewModel.ReloadCommand}"
+                ToolTipService.ToolTip="Reload (Ctrl+R)"
+                AutomationProperties.Name="Reload">
+                <FontIcon Glyph="&#xE72C;" FontSize="14" />
+            </Button>
+        </Grid>
+
+        <InfoBar
+            Grid.Row="1"
+            Margin="24,0,24,12"
+            Severity="Error"
+            IsClosable="False"
+            Title="Could not load the skills"
+            IsOpen="{x:Bind ViewModel.HasLoadError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.LoadError, Mode=OneWay}">
+            <InfoBar.ActionButton>
+                <Button Content="Try again" Command="{x:Bind ViewModel.ReloadCommand}" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
+        <!-- Summary tiles. -->
+        <Grid Grid.Row="2" Margin="24,0,24,12" ColumnSpacing="{StaticResource SpacingM}" Visibility="{x:Bind ViewModel.ShowAnalysis, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <local:ScanMetricTile
+                Grid.Column="0"
+                IsLarge="True"
+                Label="Positions analysed"
+                Value="{x:Bind ViewModel.PositionsAnalysedText, Mode=OneWay}"
+                Detail="{x:Bind ViewModel.DistinctSkillsText, Mode=OneWay}" />
+            <local:ScanMetricTile
+                Grid.Column="1"
+                IsLarge="True"
+                Label="Good-fit positions"
+                Value="{x:Bind ViewModel.GoodFitPositionsText, Mode=OneWay}"
+                Detail="match score at or above the threshold" />
+            <local:ScanMetricTile
+                Grid.Column="2"
+                IsLarge="True"
+                Label="Good-fit score"
+                Value="{x:Bind ViewModel.GoodFitScoreText, Mode=OneWay}"
+                Detail="threshold for &quot;good fit&quot;" />
+            <local:ScanMetricTile
+                Grid.Column="3"
+                IsLarge="True"
+                Label="Biggest gap"
+                Value="{x:Bind ViewModel.BiggestGapText, Mode=OneWay}"
+                Detail="{x:Bind ViewModel.BiggestGapDetail, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.HasBiggestGap, Mode=OneWay}" />
+        </Grid>
+
+        <!-- Filters. -->
+        <Grid Grid.Row="3" Margin="24,0,24,12" ColumnSpacing="{StaticResource SpacingM}" Visibility="{x:Bind ViewModel.ShowAnalysis, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="280" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <AutoSuggestBox
+                x:Name="SearchBox"
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                PlaceholderText="Search name or alias"
+                QueryIcon="Find"
+                Text="{x:Bind ViewModel.Search, Mode=TwoWay}"
+                AutomationProperties.Name="Search skills"
+                ToolTipService.ToolTip="Search (Ctrl+F)" />
+            <ComboBox
+                Grid.Column="1"
+                MinWidth="160"
+                ItemsSource="{x:Bind ViewModel.CategoryOptions}"
+                SelectedIndex="{x:Bind ViewModel.CategoryIndex, Mode=TwoWay}"
+                AutomationProperties.Name="Category filter"
+                ToolTipService.ToolTip="Show only one category" />
+            <ToggleSwitch
+                Grid.Column="2"
+                MinWidth="0"
+                OnContent="Unknown only"
+                OffContent="Unknown only"
+                IsOn="{x:Bind ViewModel.UnknownOnly, Mode=TwoWay}"
+                AutomationProperties.Name="Unknown only"
+                ToolTipService.ToolTip="Show only the skills you marked (or /skills guessed) as &quot;Don't know&quot;" />
+            <TextBlock
+                Grid.Column="4"
+                Text="{x:Bind ViewModel.CountText, Mode=OneWay}"
+                Style="{StaticResource SecondaryTextBlockStyle}"
+                VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- The ranking: header row and list share the column widths. -->
+        <Grid Grid.Row="4" Margin="24,0,24,0" Visibility="{x:Bind ViewModel.ShowList, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Padding="16,0,16,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                <Grid ColumnSpacing="{StaticResource SpacingM}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="28" />
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="104" />
+                        <ColumnDefinition Width="176" />
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="72" />
+                        <ColumnDefinition Width="72" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="#" Style="{StaticResource SkillHeaderTextStyle}" />
+                    <Button
+                        Grid.Column="1"
+                        Style="{StaticResource SkillHeaderButtonStyle}"
+                        Content="{x:Bind ViewModel.NameHeader, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.SortByCommand}"
+                        CommandParameter="Name"
+                        ToolTipService.ToolTip="Sort by name" />
+                    <Button
+                        Grid.Column="2"
+                        Style="{StaticResource SkillHeaderButtonStyle}"
+                        Content="{x:Bind ViewModel.CategoryHeader, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.SortByCommand}"
+                        CommandParameter="Category"
+                        ToolTipService.ToolTip="Sort by category" />
+                    <TextBlock Grid.Column="3" Text="You" Style="{StaticResource SkillHeaderTextStyle}" ToolTipService.ToolTip="How well you know it" />
+                    <Button
+                        Grid.Column="4"
+                        Style="{StaticResource SkillHeaderButtonStyle}"
+                        Content="{x:Bind ViewModel.PositionsHeader, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.SortByCommand}"
+                        CommandParameter="Positions"
+                        ToolTipService.ToolTip="Sort by the number of positions asking for it" />
+                    <Button
+                        Grid.Column="5"
+                        Style="{StaticResource SkillHeaderButtonStyle}"
+                        HorizontalAlignment="Right"
+                        Content="{x:Bind ViewModel.RequiredHeader, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.SortByCommand}"
+                        CommandParameter="Required"
+                        ToolTipService.ToolTip="Sort by positions requiring it" />
+                    <Button
+                        Grid.Column="6"
+                        Style="{StaticResource SkillHeaderButtonStyle}"
+                        HorizontalAlignment="Right"
+                        Content="{x:Bind ViewModel.GoodFitHeader, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.SortByCommand}"
+                        CommandParameter="GoodFit"
+                        ToolTipService.ToolTip="Sort by good-fit positions asking for it" />
+                </Grid>
+            </Border>
+            <ListView
+                Grid.Row="1"
+                SelectionMode="Single"
+                ItemsSource="{x:Bind ViewModel.Rows}"
+                ItemContainerStyle="{StaticResource SkillListItemStyle}"
+                AutomationProperties.Name="Skills in demand">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SkillRowViewModel">
+                        <Grid Padding="0,4,0,4" ColumnSpacing="{StaticResource SpacingM}" AutomationProperties.Name="{x:Bind Name}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="28" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="104" />
+                                <ColumnDefinition Width="176" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="72" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Text="{x:Bind RankText}"
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind NameToolTip}">
+                                <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                <TextBlock
+                                    Text="{x:Bind AliasesText}"
+                                    Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap"
+                                    Visibility="{x:Bind HasAliases}" />
+                            </StackPanel>
+                            <controls:StatusBadge Grid.Column="2" Label="{x:Bind CategoryDisplay}" Visibility="{x:Bind HasCategory}" />
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource SpacingS}" VerticalAlignment="Center">
+                                <ComboBox
+                                    Width="132"
+                                    SelectedIndex="{x:Bind LevelIndex, Mode=TwoWay}"
+                                    PlaceholderText="{x:Bind LevelPlaceholder, Mode=OneWay}"
+                                    AutomationProperties.Name="{x:Bind LevelAccessibleName}"
+                                    ToolTipService.ToolTip="{x:Bind LevelToolTip, Mode=OneWay}">
+                                    <ComboBoxItem Content="Don't know" />
+                                    <ComboBoxItem Content="Learning" />
+                                    <ComboBoxItem Content="Know" />
+                                </ComboBox>
+                                <FontIcon
+                                    Glyph="&#xE72E;"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Visibility="{x:Bind IsLevelSetByUser, Mode=OneWay}"
+                                    ToolTipService.ToolTip="Set by you: /skills keeps it"
+                                    AutomationProperties.Name="Set by you" />
+                            </StackPanel>
+                            <Grid Grid.Column="4" ColumnSpacing="{StaticResource SpacingS}" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind DemandAccessibleName}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition Width="40" />
+                                </Grid.ColumnDefinitions>
+                                <ProgressBar Grid.Column="0" Minimum="0" Maximum="100" Value="{x:Bind BarValue}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind PositionsText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Text="{x:Bind PercentText}"
+                                    Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock
+                                Grid.Column="5"
+                                Text="{x:Bind RequiredText}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Opacity="{x:Bind RequiredOpacity}"
+                                ToolTipService.ToolTip="{x:Bind RequiredToolTip}" />
+                            <TextBlock
+                                Grid.Column="6"
+                                Text="{x:Bind GoodFitText}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Opacity="{x:Bind GoodFitOpacity}"
+                                ToolTipService.ToolTip="{x:Bind GoodFitToolTip}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+
+        <controls:EmptyState
+            Grid.Row="4"
+            Visibility="{x:Bind ViewModel.ShowNoMatch, Mode=OneWay}"
+            Glyph="&#xE71C;"
+            Title="No skills match these filters"
+            Message="{x:Bind ViewModel.NoMatchMessage, Mode=OneWay}"
+            ActionText="Clear filters"
+            ActionCommand="{x:Bind ViewModel.ClearFiltersCommand}" />
+
+        <controls:EmptyState
+            Grid.Row="2"
+            Grid.RowSpan="3"
+            Visibility="{x:Bind ViewModel.IsEmptyAnalysis, Mode=OneWay}"
+            Glyph="&#xE946;"
+            Title="No positions analysed yet"
+            Message="Run /skills in your agent to extract the technologies each scanned job description asks for." />
+
+        <controls:LoadingOverlay Grid.Row="2" Grid.RowSpan="3" IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Label="Loading skills" />
+
+        <TextBlock
+            Grid.Row="5"
+            Margin="24,8,24,12"
+            Text="&quot;You&quot; starts as a guess from your profile and projects made by /skills; a level you set here (marked with a lock) is kept across future /skills runs."
+            Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+            TextWrapping="Wrap"
+            Visibility="{x:Bind ViewModel.ShowAnalysis, Mode=OneWay}" />
+    </Grid>
+</Page>

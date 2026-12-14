@@ -2,4 +2,5 @@
 //! depending on the binary. `cli` never depends on `ffi`.
 
 pub mod import_django;
+pub mod seed_demo;
 pub mod server_settings;

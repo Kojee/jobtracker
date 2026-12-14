@@ -390,9 +390,11 @@ fn failing_compile_without_parseable_errors_reports_output_tail() {
         timeout: COMPILE_TIMEOUT,
     };
     let out = compile_tex_with(&missing, "x", &e.dir.join("w2")).unwrap();
-    assert_eq!(
-        out.errors[0].message,
-        "tectonic is not installed: brew install tectonic"
+    // The hint after the colon differs per platform (Homebrew on macOS, PATH elsewhere).
+    assert!(
+        out.errors[0].message.starts_with("tectonic is not installed: "),
+        "{}",
+        out.errors[0].message
     );
 }
 

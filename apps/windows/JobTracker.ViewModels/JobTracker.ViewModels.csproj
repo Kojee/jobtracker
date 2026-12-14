@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything that is not WinUI: the async wrapper around the Rust core, view models, formatting. Portable
+       (net10.0), so it builds and its tests run on macOS and Linux as well as Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>JobTracker</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <InternalsVisibleTo Include="JobTracker.ViewModels.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- UniFFI bindings (namespace JobTrackerCore), generated: not ours to lint. -->
+    <Compile Include="$(CoreDir)Generated/*.cs" Link="Generated/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="CheckCoreBindings" BeforeTargets="CoreCompile" Condition="!Exists('$(CoreDir)Generated/jobtracker_ffi.cs')">
+    <Error Text="The Rust core bindings are missing. Run apps/windows/scripts/build-core.ps1 (Windows) or build-core.sh (macOS, Linux) first." />
+  </Target>
+</Project>

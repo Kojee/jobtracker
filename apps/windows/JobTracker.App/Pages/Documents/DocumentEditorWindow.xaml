@@ -1,0 +1,485 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The document editor: LaTeX source (CodeMirror in WebView2) on the left, the compiled PDF (WebView2's viewer) or
+     the revisions and their diff on the right, a bottom bar with status and actions. One window per document. -->
+<Window
+    x:Class="JobTracker.UI.Pages.DocumentEditorWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:JobTracker.UI.Controls"
+    xmlns:pages="using:JobTracker.UI.Pages"
+    xmlns:ui="using:JobTracker.UI"
+    xmlns:vm="using:JobTracker.ViewModels.Documents"
+    Title="Document">
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TitleBar
+            x:Name="EditorTitleBar"
+            Title="{x:Bind ViewModel.WindowTitle, Mode=OneWay}"
+            IsBackButtonVisible="False"
+            IsPaneToggleButtonVisible="False">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/Square44x44Logo.targetsize-32_altform-unplated.png" />
+            </TitleBar.IconSource>
+        </TitleBar>
+
+        <!-- Failures of save, compile, restore and of the source editor itself. -->
+        <InfoBar
+            Grid.Row="1"
+            Margin="8,0,8,4"
+            Severity="Error"
+            IsOpen="{x:Bind ViewModel.HasActionError, Mode=OneWay}"
+            Title="{x:Bind ViewModel.ActionErrorTitle, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ActionErrorMessage, Mode=OneWay}"
+            CloseButtonCommand="{x:Bind ViewModel.DismissErrorCommand}" />
+
+        <Grid
+            x:Name="Panes"
+            Grid.Row="2"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,0">
+            <!-- Always visible (the loading and error states below cover it): a WebView2 inside a collapsed parent
+                 may not initialise. -->
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="360" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" MinWidth="320" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Source -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <WebView2
+                    x:Name="SourceView"
+                    Grid.Row="0"
+                    AutomationProperties.Name="LaTeX source" />
+
+                <TextBlock
+                    Grid.Row="1"
+                    Padding="12,6"
+                    Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind ViewModel.ShowCoverLetterHint, Mode=OneWay}"
+                    Text="Plain text. Blank lines separate paragraphs; the letter header (your name, date, company, role) is added automatically." />
+
+                <!-- Compile errors: clicking one moves the editor to its line. -->
+                <Grid
+                    x:Name="ErrorPanel"
+                    Grid.Row="2"
+                    MaxHeight="160"
+                    Background="{ThemeResource ToneNegativeBackgroundBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="0,1,0,0"
+                    Visibility="{x:Bind ViewModel.ShowErrorPanel, Mode=OneWay}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock
+                        Grid.Row="0"
+                        Padding="12,8,12,0"
+                        Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.ShowNoLineErrorHint, Mode=OneWay}"
+                        Text="The compile failed without a line number. Check the log in the data folder (documents)." />
+                    <ListView
+                        x:Name="ErrorList"
+                        Grid.Row="1"
+                        Padding="0,4"
+                        SelectionMode="None"
+                        IsItemClickEnabled="True"
+                        ItemClick="ErrorList_ItemClick"
+                        ItemsSource="{x:Bind ViewModel.Errors, Mode=OneWay}"
+                        AutomationProperties.Name="Compile errors">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                <Setter Property="MinHeight" Value="28" />
+                                <Setter Property="Padding" Value="12,2" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CompileErrorItem">
+                                <Grid
+                                    ColumnSpacing="{StaticResource SpacingS}"
+                                    ToolTipService.ToolTip="{x:Bind ToolTip}"
+                                    AutomationProperties.Name="{x:Bind Message}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:StatusBadge Grid.Column="0" Label="{x:Bind Label}" Tone="Negative" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        TextWrapping="Wrap"
+                                        Text="{x:Bind Message}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </Grid>
+
+            <Border Grid.Column="1" Width="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+            <!-- Preview, or revisions -->
+            <Grid Grid.Column="2">
+                <!-- The preview web view starts the first time this becomes visible. -->
+                <Grid Visibility="{x:Bind ViewModel.ShowPdf, Mode=OneWay}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border
+                        Grid.Row="0"
+                        Padding="12,6"
+                        Background="{ThemeResource ToneAttentionBackgroundBrush}"
+                        Visibility="{x:Bind ViewModel.ShowStalePdfNote, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                            <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource ToneAttentionForegroundBrush}" />
+                            <TextBlock
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Text="Showing the last successful compile. Fix the errors and save to update." />
+                        </StackPanel>
+                    </Border>
+                    <WebView2
+                        x:Name="PreviewView"
+                        Grid.Row="1"
+                        AutomationProperties.Name="PDF preview" />
+                </Grid>
+
+                <controls:EmptyState
+                    Visibility="{x:Bind ViewModel.ShowNoPdf, Mode=OneWay}"
+                    Glyph="&#xE8A5;"
+                    Title="{x:Bind ViewModel.NoPdfTitle, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.NoPdfMessage, Mode=OneWay}" />
+
+                <Grid x:Name="RevisionsPanel" Visibility="{x:Bind ViewModel.ShowRevisions, Mode=OneWay}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" MinHeight="120" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock
+                        Grid.Row="0"
+                        Margin="12,10,12,4"
+                        Style="{StaticResource SectionTextBlockStyle}"
+                        Text="Revisions" />
+
+                    <Grid Grid.Row="1" MaxHeight="240">
+                        <ListView
+                            x:Name="RevisionList"
+                            SelectionMode="Single"
+                            SelectionChanged="RevisionList_SelectionChanged"
+                            ItemsSource="{x:Bind ViewModel.Revisions}"
+                            AutomationProperties.Name="Revisions">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DocumentRevisionItem">
+                                    <StackPanel Padding="0,6" Spacing="{StaticResource SpacingXxs}" AutomationProperties.Name="{x:Bind AccessibleName}">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" VerticalAlignment="Center" Text="{x:Bind DateText}" />
+                                            <controls:StatusBadge Label="Sent" Tone="Positive" Visibility="{x:Bind IsSent}" />
+                                            <FontIcon
+                                                Glyph="&#xEA90;"
+                                                FontSize="14"
+                                                VerticalAlignment="Center"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                Visibility="{x:Bind HasPdf}"
+                                                ToolTipService.ToolTip="A PDF copy is kept for this revision" />
+                                        </StackPanel>
+                                        <TextBlock
+                                            Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                            TextWrapping="Wrap"
+                                            MaxLines="2"
+                                            Visibility="{x:Bind HasNote}"
+                                            Text="{x:Bind Note}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                        <ProgressRing
+                            IsActive="{x:Bind ViewModel.RevisionsLoading, Mode=OneWay}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+                        <controls:EmptyState
+                            Visibility="{x:Bind ViewModel.ShowNoRevisions, Mode=OneWay}"
+                            Glyph="&#xE81C;"
+                            Title="No revisions"
+                            Message="Each save adds one." />
+                    </Grid>
+
+                    <Grid
+                        Grid.Row="2"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="0,1,0,0">
+                        <controls:EmptyState
+                            Visibility="{x:Bind ViewModel.ShowRevisionPlaceholder, Mode=OneWay}"
+                            Glyph="&#xE81C;"
+                            Title="Pick a revision"
+                            Message="See what changed since then, and restore it if needed." />
+
+                        <Grid Visibility="{x:Bind ViewModel.HasSelectedRevision, Mode=OneWay}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid
+                                Grid.Row="0"
+                                Padding="12,8"
+                                ColumnSpacing="{StaticResource SpacingS}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="0,0,0,1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource SpacingS}" VerticalAlignment="Center">
+                                    <TextBlock
+                                        Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                        VerticalAlignment="Center"
+                                        TextWrapping="Wrap"
+                                        Text="Changes from this revision to the current text:" />
+                                    <TextBlock
+                                        Style="{StaticResource MonoTextBlockStyle}"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TonePositiveForegroundBrush}"
+                                        Text="{x:Bind ViewModel.AddedText, Mode=OneWay}"
+                                        AutomationProperties.Name="Lines added" />
+                                    <TextBlock
+                                        Style="{StaticResource MonoTextBlockStyle}"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource ToneNegativeForegroundBrush}"
+                                        Text="{x:Bind ViewModel.RemovedText, Mode=OneWay}"
+                                        AutomationProperties.Name="Lines removed" />
+                                </StackPanel>
+                                <Button
+                                    Grid.Column="1"
+                                    Content="Show PDF"
+                                    Visibility="{x:Bind ViewModel.CanRevealRevisionPdf, Mode=OneWay}"
+                                    Command="{x:Bind ViewModel.RevealRevisionPdfCommand}"
+                                    ToolTipService.ToolTip="Show the PDF that was sent in File Explorer" />
+                                <Button
+                                    Grid.Column="2"
+                                    Content="Restore"
+                                    IsEnabled="{x:Bind ViewModel.CanAct, Mode=OneWay}"
+                                    Click="RestoreButton_Click"
+                                    ToolTipService.ToolTip="Save this revision's text as a new revision" />
+                            </Grid>
+
+                            <controls:EmptyState
+                                Grid.Row="1"
+                                Visibility="{x:Bind ViewModel.IsIdentical, Mode=OneWay}"
+                                Glyph="&#xE73E;"
+                                Title="Identical"
+                                Message="This revision has the same text as the editor." />
+
+                            <ScrollViewer
+                                x:Name="DiffScroller"
+                                Grid.Row="1"
+                                Padding="0,4"
+                                HorizontalScrollMode="Disabled"
+                                HorizontalScrollBarVisibility="Disabled"
+                                Visibility="{x:Bind ViewModel.ShowDiff, Mode=OneWay}">
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.DiffRows, Mode=OneWay}">
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DocumentDiffRow">
+                                            <Grid
+                                                Padding="8,1"
+                                                ColumnSpacing="{StaticResource SpacingXs}"
+                                                Background="{x:Bind pages:DocumentDiffStyle.RowBackground(Kind)}"
+                                                AutomationProperties.Name="{x:Bind AccessibleName}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock
+                                                    Grid.Column="0"
+                                                    FontFamily="Cascadia Mono, Consolas"
+                                                    FontSize="12"
+                                                    Foreground="{x:Bind pages:DocumentDiffStyle.MarkerForeground(Kind)}"
+                                                    Visibility="{x:Bind IsLine}"
+                                                    Text="{x:Bind Marker}" />
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    FontFamily="Cascadia Mono, Consolas"
+                                                    FontSize="12"
+                                                    TextWrapping="Wrap"
+                                                    IsTextSelectionEnabled="True"
+                                                    Foreground="{x:Bind pages:DocumentDiffStyle.TextForeground(Kind)}"
+                                                    TextDecorations="{x:Bind pages:DocumentDiffStyle.Decorations(Kind)}"
+                                                    Visibility="{x:Bind IsLine}"
+                                                    Text="{x:Bind Text}" />
+                                                <TextBlock
+                                                    Grid.ColumnSpan="2"
+                                                    Padding="0,4"
+                                                    HorizontalAlignment="Center"
+                                                    FontStyle="Italic"
+                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                    Visibility="{x:Bind IsGap}"
+                                                    Text="{x:Bind Text}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <Grid
+            Grid.Row="2"
+            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+            Visibility="{x:Bind ui:Fmt.Collapsed(ViewModel.IsLoaded), Mode=OneWay}">
+            <StackPanel
+                Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="{StaticResource SpacingM}">
+                <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" HorizontalAlignment="Center" />
+                <TextBlock Text="Loading…" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalTextAlignment="Center" />
+            </StackPanel>
+
+            <controls:EmptyState
+                Visibility="{x:Bind ViewModel.HasLoadError, Mode=OneWay}"
+                Glyph="&#xEB90;"
+                Title="Could not open the document"
+                Message="{x:Bind ViewModel.LoadErrorText, Mode=OneWay}"
+                ActionText="Try again"
+                ActionCommand="{x:Bind ViewModel.LoadCommand}" />
+        </Grid>
+
+        <!-- Status, page count, errors, cursor, note and actions. -->
+        <Grid
+            x:Name="BottomBar"
+            Grid.Row="3"
+            Padding="12,8"
+            ColumnSpacing="{StaticResource SpacingM}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,0"
+            IsHitTestVisible="{x:Bind ViewModel.IsLoaded, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource SpacingM}" VerticalAlignment="Center">
+                <controls:StatusBadge
+                    Label="{x:Bind ViewModel.StatusLabel, Mode=OneWay}"
+                    Tone="{x:Bind ViewModel.StatusTone, Mode=OneWay}" />
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{x:Bind pages:DocumentDiffStyle.PageCountForeground(ViewModel.IsPageCountWarning), Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.HasPageCount, Mode=OneWay}"
+                    Text="{x:Bind ViewModel.PageCountText, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.PageCountToolTip, Mode=OneWay}" />
+                <HyperlinkButton
+                    Padding="4,2"
+                    Visibility="{x:Bind ViewModel.HasErrors, Mode=OneWay}"
+                    Command="{x:Bind ViewModel.GoToFirstErrorCommand}"
+                    Foreground="{ThemeResource ToneNegativeForegroundBrush}"
+                    ToolTipService.ToolTip="Go to the first error">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingXs}">
+                        <FontIcon Glyph="&#xE7BA;" FontSize="12" />
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ErrorCountText, Mode=OneWay}" />
+                    </StackPanel>
+                </HyperlinkButton>
+                <TextBlock
+                    VerticalAlignment="Center"
+                    FontFamily="Cascadia Mono, Consolas"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="{x:Bind ViewModel.CursorText, Mode=OneWay}" />
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource ToneAttentionForegroundBrush}"
+                    Visibility="{x:Bind ViewModel.IsDirty, Mode=OneWay}"
+                    Text="Unsaved changes" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource SpacingS}" VerticalAlignment="Center">
+                <TextBox
+                    x:Name="NoteBox"
+                    Width="220"
+                    PlaceholderText="Revision note (optional)"
+                    Text="{x:Bind ViewModel.Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    KeyDown="NoteBox_KeyDown"
+                    AutomationProperties.Name="Revision note"
+                    ToolTipService.ToolTip="A note for the revision the next save creates (Enter saves)" />
+                <Button
+                    IsEnabled="{x:Bind ViewModel.CanAct, Mode=OneWay}"
+                    Click="CompileButton_Click"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.CompileToolTip, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                        <FontIcon Glyph="&#xE90F;" FontSize="14" />
+                        <TextBlock Text="Compile" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    Style="{StaticResource AccentButtonStyle}"
+                    IsEnabled="{x:Bind ViewModel.CanAct, Mode=OneWay}"
+                    Click="SaveButton_Click"
+                    ToolTipService.ToolTip="Save as a new revision and compile (Ctrl+S)">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                        <TextBlock Text="{x:Bind ViewModel.SaveText, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    AutomationProperties.Name="More actions"
+                    ToolTipService.ToolTip="More actions">
+                    <FontIcon Glyph="&#xE712;" FontSize="14" />
+                    <Button.Flyout>
+                        <MenuFlyout Placement="TopEdgeAlignedRight">
+                            <MenuFlyoutItem
+                                Text="Show PDF in File Explorer"
+                                IsEnabled="{x:Bind ViewModel.HasPdf, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.RevealPdfCommand}">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xEC50;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem
+                                Text="Open PDF"
+                                IsEnabled="{x:Bind ViewModel.HasPdf, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.OpenPdfCommand}">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8A7;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <ToggleButton
+                    IsChecked="{x:Bind ViewModel.ShowRevisions, Mode=TwoWay}"
+                    ToolTipService.ToolTip="Show the revision history and diffs">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                        <FontIcon Glyph="&#xE81C;" FontSize="14" />
+                        <TextBlock Text="Revisions" />
+                    </StackPanel>
+                </ToggleButton>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

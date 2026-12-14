@@ -1,0 +1,171 @@
+name: windows
+# The Windows app can only be built on Windows (the WinUI XAML compiler): this is where it is compiled, tested,
+# started once per page for screenshots, and packaged.
+on:
+  push:
+    # Branches run through their pull request (a push trigger as well would build everything twice).
+    branches: [main]
+    paths-ignore: ["apps/macos/**", "**.md"]
+  pull_request:
+    paths-ignore: ["apps/macos/**", "**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  UNIFFI_BINDGEN_CS_TAG: "v0.9.2+v0.28.3"
+
+jobs:
+  core:
+    name: Rust core tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: "win-test", cache-on-failure: true }
+      - run: cargo test --workspace
+
+  app:
+    name: App (build, test, screenshots, installer, package)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: "win-release", cache-on-failure: true }
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: apps/windows/global.json }
+
+      # Restore and save as separate steps: the plain cache action only saves when the whole job succeeds.
+      - name: Restore uniffi-bindgen-cs
+        id: bindgen-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/windows/.tools
+          key: uniffi-bindgen-cs-${{ runner.os }}-${{ env.UNIFFI_BINDGEN_CS_TAG }}
+
+      - name: Build the Rust core and generate the C# bindings
+        run: apps/windows/scripts/build-core.ps1 -Arch x64 -Configuration Release
+
+      - name: Save uniffi-bindgen-cs
+        if: steps.bindgen-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: apps/windows/.tools
+          key: ${{ steps.bindgen-cache.outputs.cache-primary-key }}
+
+      - name: View model tests (against the real core)
+        run: dotnet test apps/windows/JobTracker.ViewModels.Tests -c Release --logger "trx;LogFileName=tests.trx" --results-directory out/tests
+
+      - name: Restore the bundled LaTeX engine
+        id: tectonic-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/windows/Core/tectonic
+          key: tectonic-${{ runner.os }}-${{ hashFiles('apps/windows/scripts/fetch-tectonic.ps1', 'apps/windows/scripts/tectonic-seed*.tex') }}
+
+      - name: Stage Tectonic and its package cache
+        run: apps/windows/scripts/fetch-tectonic.ps1 -Arch x64
+
+      - name: Save the bundled LaTeX engine
+        if: steps.tectonic-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: apps/windows/Core/tectonic
+          key: ${{ steps.tectonic-cache.outputs.cache-primary-key }}
+
+      - name: Build the app (unpackaged)
+        run: >
+          dotnet build apps/windows/JobTracker.App -c Release -p:Platform=x64
+          -p:WindowsPackageType=None -bl:out/logs/app-build.binlog
+
+      - name: Demo data (and compile its documents with the bundled Tectonic)
+        shell: pwsh
+        run: |
+          $cli = 'apps/windows/Core/native/win-x64/jobtracker.exe'
+          $tectonic = (Resolve-Path 'apps/windows/Core/tectonic/win-x64').Path
+          New-Item -ItemType Directory -Force out/demo-data, out/tectonic-cache | Out-Null
+          Expand-Archive (Join-Path $tectonic 'cache.zip') -DestinationPath out/tectonic-cache -Force
+          $env:JOBTRACKER_TECTONIC = Join-Path $tectonic 'tectonic.exe'
+          $env:TECTONIC_CACHE_DIR = (Resolve-Path out/tectonic-cache).Path
+          $summary = & $cli --data-dir out/demo-data seed-demo --compile | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "seed-demo failed ($LASTEXITCODE)" }
+          Write-Host $summary
+          $compiled = ($summary | ConvertFrom-Json).compiled
+          if ($compiled.failed.Count -gt 0 -or $compiled.ok -eq 0) { throw "Documents did not compile on Windows: $($compiled | ConvertTo-Json -Depth 5 -Compress)" }
+          & $cli --data-dir out/demo-data status
+
+      - name: Screenshots of every page
+        shell: pwsh
+        run: |
+          # The runner's desktop is 1024x768 by default: too small for the app's normal window.
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Warning "Could not change the display resolution: $_" }
+          $exe = Get-ChildItem apps/windows/JobTracker.App/bin -Recurse -Filter JobTracker.exe | Select-Object -First 1
+          if (-not $exe) { throw 'JobTracker.exe was not built' }
+          apps/windows/scripts/snapshots.ps1 -Exe $exe.FullName -DataDir (Resolve-Path out/demo-data).Path -OutDir out/screenshots
+
+      - name: Installer (Setup.exe, not signed)
+        shell: pwsh
+        run: |
+          choco upgrade innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Installing Inno Setup failed ($LASTEXITCODE)" }
+          $exe = Get-ChildItem apps/windows/JobTracker.App/bin -Recurse -Filter JobTracker.exe | Select-Object -First 1
+          apps/windows/scripts/installer.ps1 -Arch x64 -SourceDir $exe.DirectoryName -OutDir out/installer
+
+      - name: Run the installer and test the installed app
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem out/installer -Filter 'JobTracker-Setup-*.exe' | Select-Object -First 1
+          apps/windows/scripts/test-installer.ps1 -Setup $setup.FullName -OutDir out/screenshots
+
+      - name: Upload the installer
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JobTracker-setup
+          path: out/installer/JobTracker-Setup-*.exe
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Package (MSIX, self-signed)
+        run: apps/windows/scripts/package.ps1 -Arch x64 -SelfSigned -OutDir out/package
+
+      - name: Install the package and test the installed app
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem out/package -Filter *.msix | Select-Object -First 1
+          apps/windows/scripts/test-package.ps1 -Msix $msix.FullName -Certificate out/package/JobTracker.cer -OutDir out/screenshots
+
+      - name: Upload the package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JobTracker-msix
+          path: |
+            out/package/*.msix
+            out/package/*.cer
+            out/package/*.appinstaller
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload screenshots, logs and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-app-output
+          path: |
+            out/screenshots
+            out/tests
+            out/logs
+            out/package/*.binlog
+          retention-days: 14

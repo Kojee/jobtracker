@@ -1,0 +1,13 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Project Path="JobTracker.ViewModels/JobTracker.ViewModels.csproj">
+    <Platform Project="AnyCPU" />
+  </Project>
+  <Project Path="JobTracker.ViewModels.Tests/JobTracker.ViewModels.Tests.csproj">
+    <Platform Project="AnyCPU" />
+  </Project>
+  <Project Path="JobTracker.App/JobTracker.App.csproj" />
+</Solution>

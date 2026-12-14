@@ -1,0 +1,7 @@
+# Windows: link the C runtime statically, so jobtracker_ffi.dll and jobtracker.exe run on a machine without the
+# Visual C++ redistributable (the app ships as a plain installer; nothing else installs it).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

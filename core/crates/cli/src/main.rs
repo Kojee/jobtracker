@@ -6,7 +6,7 @@ use std::io::Read;
 use std::path::Path;
 
 use clap::{Parser, Subcommand};
-use jobtracker_cli::{import_django, server_settings};
+use jobtracker_cli::{import_django, seed_demo, server_settings};
 use serde_json::{json, Value};
 
 mod fixtures;
@@ -107,6 +107,18 @@ enum Cmd {
         #[arg(long)]
         replace: bool,
     },
+    /// Fill an empty data folder with a fictional demo dataset (screenshots, demo mode).
+    SeedDemo {
+        /// Date every demo date is relative to (YYYY-MM-DD). Default: now.
+        #[arg(long)]
+        today: Option<chrono::NaiveDate>,
+        /// Add the demo data even when the folder already has companies or positions (nothing is deleted).
+        #[arg(long)]
+        force: bool,
+        /// Compile every document at the end (needs Tectonic; documents that fail keep their error).
+        #[arg(long)]
+        compile: bool,
+    },
 }
 
 fn default_data_dir() -> std::path::PathBuf {
@@ -146,6 +158,7 @@ fn main() -> anyhow::Result<()> {
 
     let out: Value = match cli.cmd {
         Cmd::ImportDjango { path, replace } => import_django::run(&core, &path, replace)?,
+        Cmd::SeedDemo { today, force, compile } => seed_demo::run(&core, today, force, compile)?,
         Cmd::Fetch { url } => {
             let detected = adapters::detect_adapter(&url);
             eprintln!("adapter: {} {:?}", detected.adapter, detected.config);

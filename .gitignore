@@ -13,5 +13,11 @@
 /apps/macos/Core/JobTrackerCore.xcframework/
 /apps/macos/Core/Generated/
 /apps/macos/Core/.build/
+# Windows app: Rust core artefacts and generated bindings (apps/windows/scripts/build-core.*), local tools
+/apps/windows/Core/
+/apps/windows/.tools/
+/apps/windows/**/AppPackages/
+/apps/windows/**/BundleArtifacts/
+*.pfx
 # Tectonic release binary bundled into the app (apps/macos/scripts/fetch-tectonic.sh)
 /apps/macos/Core/Tectonic/

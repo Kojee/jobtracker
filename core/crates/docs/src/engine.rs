@@ -81,7 +81,16 @@ impl TectonicCli {
     }
 }
 
+/// Shown as the compile error when no binary was found. The apps bundle Tectonic and point
+/// `JOBTRACKER_TECTONIC` at it, so this is what a development build or the CLI reports.
+#[cfg(target_os = "macos")]
 const NOT_INSTALLED: &str = "tectonic is not installed: brew install tectonic";
+#[cfg(windows)]
+const NOT_INSTALLED: &str =
+    "tectonic is not installed: put tectonic.exe on PATH or set JOBTRACKER_TECTONIC to its full path";
+#[cfg(not(any(target_os = "macos", windows)))]
+const NOT_INSTALLED: &str =
+    "tectonic is not installed: put tectonic on PATH or set JOBTRACKER_TECTONIC to its full path";
 
 impl Engine for TectonicCli {
     fn compile(&self, main_tex: &Path, work_dir: &Path) -> Result<EngineOutput> {
@@ -92,15 +101,22 @@ impl Engine for TectonicCli {
             });
         };
         let file_name = main_tex.file_name().unwrap_or(main_tex.as_os_str());
-        let spawned = Command::new(program)
+        let mut command = Command::new(program);
+        command
             .args(["-X", "compile"])
             .arg(file_name)
             .args(["--untrusted", "--keep-logs"])
             .current_dir(work_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn();
+            .stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // CREATE_NO_WINDOW: a GUI app starting a console program would otherwise flash a console window.
+            command.creation_flags(0x0800_0000);
+        }
+        let spawned = command.spawn();
         let mut child = match spawned {
             Ok(c) => c,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -153,6 +169,11 @@ fn drain(mut r: impl Read + Send + 'static) -> thread::JoinHandle<String> {
     })
 }
 
+/// The file name of an executable called `name` on this platform (`tectonic.exe` on Windows).
+fn executable_name(name: &str) -> String {
+    format!("{name}{}", std::env::consts::EXE_SUFFIX)
+}
+
 /// Where the macOS app ships its own Tectonic: `JobTracker.app/Contents/Helpers/tectonic`, next to the
 /// `Contents/MacOS` folder holding the running executable (`apps/macos/scripts/fetch-tectonic.sh`).
 pub(crate) fn bundled_path(exe: &Path) -> Option<PathBuf> {
@@ -161,8 +182,33 @@ pub(crate) fn bundled_path(exe: &Path) -> Option<PathBuf> {
 }
 
 fn find_on_path(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path)
-        .map(|dir| dir.join(name))
+    find_in(&std::env::var_os("PATH")?, &executable_name(name))
+}
+
+fn find_in(path: &std::ffi::OsStr, file_name: &str) -> Option<PathBuf> {
+    std::env::split_paths(path)
+        .map(|dir| dir.join(file_name))
         .find(|p| p.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_platform_executable_on_a_search_path() {
+        let dir = std::env::temp_dir().join(format!("jobtracker-engine-{}", std::process::id()));
+        let empty = dir.join("empty");
+        let bin = dir.join("bin");
+        std::fs::create_dir_all(&empty).unwrap();
+        std::fs::create_dir_all(&bin).unwrap();
+        let exe = bin.join(executable_name("tectonic"));
+        std::fs::write(&exe, b"").unwrap();
+
+        let path = std::env::join_paths([&empty, &bin]).unwrap();
+        assert_eq!(find_in(&path, &executable_name("tectonic")), Some(exe));
+        assert_eq!(find_in(&path, &executable_name("missing")), None);
+        assert_eq!(executable_name("tectonic").ends_with(".exe"), cfg!(windows));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

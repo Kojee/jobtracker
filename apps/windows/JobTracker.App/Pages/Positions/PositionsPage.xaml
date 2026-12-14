@@ -1,0 +1,848 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Positions: the filter bar, the virtualized list (header grid with the same column widths as the rows) and the
+     detail drawer as an in-page right column. Logic is in JobTracker.ViewModels.Positions. -->
+<Page
+    x:Class="JobTracker.UI.Pages.PositionsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:JobTracker.UI.Controls"
+    xmlns:ui="using:JobTracker.UI"
+    xmlns:vm="using:JobTracker.ViewModels.Positions"
+    NavigationCacheMode="Enabled">
+
+    <Page.Resources>
+        <Style x:Key="PositionsColumnHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="PositionsCellTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="PositionsDrawerLabelTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+    </Page.Resources>
+
+    <Grid x:Name="Root">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="SearchAccelerator_Invoked" />
+            <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="NewAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Escape" Invoked="EscapeAccelerator_Invoked" />
+        </Grid.KeyboardAccelerators>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Title, count and page commands. -->
+        <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="{StaticResource PageHeaderMargin}" ColumnSpacing="{StaticResource SpacingM}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Positions" Style="{StaticResource PageTitleTextBlockStyle}" />
+            <TextBlock
+                Grid.Column="1"
+                Text="{x:Bind ViewModel.CountText, Mode=OneWay}"
+                Style="{StaticResource SecondaryTextBlockStyle}"
+                VerticalAlignment="Center"
+                TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                <Button
+                    Command="{x:Bind ViewModel.ReloadCommand}"
+                    Style="{StaticResource SubtleIconButtonStyle}"
+                    ToolTipService.ToolTip="Reload the list"
+                    AutomationProperties.Name="Reload the list">
+                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                </Button>
+                <Button
+                    Command="{x:Bind ViewModel.ToggleDrawerCommand}"
+                    Content="Details"
+                    ToolTipService.ToolTip="Show or hide the details" />
+                <Button
+                    Style="{StaticResource AccentButtonStyle}"
+                    Command="{x:Bind ViewModel.NewPositionCommand}"
+                    ToolTipService.ToolTip="Add a position by hand (Ctrl+N)">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                        <FontIcon Glyph="&#xE710;" FontSize="14" />
+                        <TextBlock Text="New position" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Filters. -->
+        <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="24,0,24,12" ColumnSpacing="{StaticResource SpacingS}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="360" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <AutoSuggestBox
+                x:Name="SearchBox"
+                MinWidth="180"
+                PlaceholderText="Title, company or location"
+                Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                ToolTipService.ToolTip="Search (Ctrl+F)"
+                AutomationProperties.Name="Search positions">
+                <AutoSuggestBox.QueryIcon>
+                    <FontIcon Glyph="&#xE721;" FontSize="12" />
+                </AutoSuggestBox.QueryIcon>
+            </AutoSuggestBox>
+            <ComboBox
+                Grid.Column="1"
+                MinWidth="140"
+                ItemsSource="{x:Bind ViewModel.StatusFilterLabels}"
+                SelectedIndex="{x:Bind ViewModel.StatusFilterIndex, Mode=TwoWay}"
+                ToolTipService.ToolTip="Filter by status"
+                AutomationProperties.Name="Status filter" />
+            <ToggleButton
+                Grid.Column="2"
+                Content="Open only"
+                IsChecked="{x:Bind ViewModel.OpenOnlyChecked, Mode=TwoWay}"
+                ToolTipService.ToolTip="Show only postings still listed on the careers page" />
+            <DropDownButton
+                Grid.Column="3"
+                Content="{x:Bind ViewModel.HideButtonText, Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind ViewModel.HideToolTip, Mode=OneWay}"
+                AutomationProperties.Name="Hide applied or not interested positions">
+                <DropDownButton.Flyout>
+                    <MenuFlyout Placement="Bottom">
+                        <ToggleMenuFlyoutItem Text="Hide applied" IsChecked="{x:Bind ViewModel.HideApplied, Mode=TwoWay}" />
+                        <ToggleMenuFlyoutItem Text="Hide not interested" IsChecked="{x:Bind ViewModel.HideNotInterested, Mode=TwoWay}" />
+                    </MenuFlyout>
+                </DropDownButton.Flyout>
+            </DropDownButton>
+            <TextBlock
+                Grid.Column="4"
+                Text="Sort"
+                Style="{StaticResource SecondaryTextBlockStyle}"
+                VerticalAlignment="Center"
+                Margin="8,0,0,0" />
+            <ComboBox
+                Grid.Column="5"
+                MinWidth="130"
+                ItemsSource="{x:Bind ViewModel.SortLabels}"
+                SelectedIndex="{x:Bind ViewModel.SortIndex, Mode=TwoWay}"
+                ToolTipService.ToolTip="Sort order"
+                AutomationProperties.Name="Sort by" />
+        </Grid>
+
+        <!-- The list. -->
+        <Grid Grid.Row="2" Grid.Column="0" Margin="16,0,8,8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <InfoBar
+                Grid.Row="0"
+                Margin="8,0,8,8"
+                Severity="Error"
+                IsOpen="{x:Bind ViewModel.HasLoadError, Mode=OneWay}"
+                Title="{x:Bind ViewModel.LoadErrorTitle, Mode=OneWay}"
+                Message="{x:Bind ViewModel.LoadErrorMessage, Mode=OneWay}"
+                CloseButtonCommand="{x:Bind ViewModel.DismissLoadErrorCommand}">
+                <InfoBar.ActionButton>
+                    <Button Content="Retry" Command="{x:Bind ViewModel.ReloadCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <!-- Column headers: keep the widths in step with the row template below; margin and padding match the list items. -->
+            <Grid
+                Grid.Row="1"
+                Margin="4,0,4,4"
+                Padding="12,0,12,0"
+                Height="28"
+                ColumnSpacing="{StaticResource SpacingS}"
+                Visibility="{x:Bind ViewModel.ShowList, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <!-- Priority, location and posted are Auto around fixed-width cells, so hiding the cells frees the room. -->
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="48" />
+                    <ColumnDefinition Width="1.3*" />
+                    <ColumnDefinition Width="2.4*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="108" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="44" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Width="44" Visibility="{x:Bind ViewModel.ListLayout.ShowSecondaryColumns, Mode=OneWay}" Text="Prio." Style="{StaticResource PositionsColumnHeaderTextStyle}" ToolTipService.ToolTip="Priority: match score plus a freshness bonus" />
+                <TextBlock Grid.Column="1" Text="Score" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
+                <TextBlock Grid.Column="2" Text="Company" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
+                <TextBlock Grid.Column="3" Text="Title" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
+                <TextBlock Grid.Column="4" Width="170" Visibility="{x:Bind ViewModel.ListLayout.ShowSecondaryColumns, Mode=OneWay}" Text="Location" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
+                <TextBlock Grid.Column="5" Text="Status" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
+                <TextBlock Grid.Column="6" Width="96" Visibility="{x:Bind ViewModel.ListLayout.ShowSecondaryColumns, Mode=OneWay}" Text="Posted" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
+                <TextBlock Grid.Column="7" Text="Docs" Style="{StaticResource PositionsColumnHeaderTextStyle}" />
+            </Grid>
+
+            <ListView
+                x:Name="PositionList"
+                SizeChanged="PositionList_SizeChanged"
+                Grid.Row="2"
+                SelectionMode="Single"
+                ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
+                SelectedItem="{x:Bind ViewModel.SelectedItem, Mode=TwoWay}"
+                Visibility="{x:Bind ViewModel.ShowList, Mode=OneWay}"
+                DoubleTapped="PositionList_DoubleTapped"
+                KeyboardAcceleratorPlacementMode="Hidden"
+                AutomationProperties.Name="Positions">
+                <ListView.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="Delete" Invoked="DeleteAccelerator_Invoked" />
+                    <KeyboardAccelerator Key="Enter" Invoked="EnterAccelerator_Invoked" />
+                </ListView.KeyboardAccelerators>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="12,0,12,0" />
+                        <Setter Property="MinHeight" Value="40" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PositionRowViewModel">
+                        <Grid
+                            Height="40"
+                            ColumnSpacing="{StaticResource SpacingS}"
+                            Background="Transparent"
+                            AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
+                            <Grid.ContextFlyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Text="Open posting" Tag="{x:Bind}" Click="RowOpenPosting_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8A7;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Copy posting link" Tag="{x:Bind}" Click="RowCopyLink_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8C8;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Text="Delete position…" Tag="{x:Bind}" Click="RowDelete_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE74D;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Grid.ContextFlyout>
+                            <Grid.ColumnDefinitions>
+                                <!-- Priority, location and posted are Auto around fixed-width cells, so hiding the cells frees the room. -->
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="48" />
+                                <ColumnDefinition Width="1.3*" />
+                                <ColumnDefinition Width="2.4*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="108" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="44" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock
+                                Grid.Column="0"
+                                Width="44"
+                                Visibility="{x:Bind Layout.ShowSecondaryColumns, Mode=OneWay}"
+                                Text="{x:Bind PriorityText, Mode=OneWay}"
+                                Style="{StaticResource PositionsCellTextStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                ToolTipService.ToolTip="Match score plus a freshness bonus" />
+                            <Border
+                                Grid.Column="1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Opacity="{x:Bind ScoreOpacity, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ScoreToolTip, Mode=OneWay}">
+                                <controls:StatusBadge Label="{x:Bind ScoreText, Mode=OneWay}" Tone="{x:Bind ScoreTone, Mode=OneWay}" />
+                            </Border>
+                            <TextBlock
+                                Grid.Column="2"
+                                Text="{x:Bind CompanyName, Mode=OneWay}"
+                                Style="{StaticResource PositionsCellTextStyle}"
+                                ToolTipService.ToolTip="{x:Bind CompanyName, Mode=OneWay}" />
+                            <TextBlock
+                                Grid.Column="3"
+                                Text="{x:Bind Title, Mode=OneWay}"
+                                Style="{StaticResource PositionsCellTextStyle}"
+                                Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind TitleToolTip, Mode=OneWay}" />
+                            <TextBlock
+                                Grid.Column="4"
+                                Width="170"
+                                Visibility="{x:Bind Layout.ShowSecondaryColumns, Mode=OneWay}"
+                                Text="{x:Bind Location, Mode=OneWay}"
+                                Style="{StaticResource PositionsCellTextStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                ToolTipService.ToolTip="{x:Bind Location, Mode=OneWay}" />
+                            <controls:StatusBadge
+                                Grid.Column="5"
+                                PositionStatus="{x:Bind Status, Mode=OneWay}"
+                                Struck="{x:Bind IsClosed, Mode=OneWay}" />
+                            <Grid Grid.Column="6" Width="96" Visibility="{x:Bind Layout.ShowSecondaryColumns, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind FreshnessToolTip, Mode=OneWay}">
+                                <TextBlock
+                                    Text="{x:Bind FreshnessText, Mode=OneWay}"
+                                    Style="{StaticResource PositionsCellTextStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Visibility="{x:Bind ui:Fmt.Collapsed(IsFresh), Mode=OneWay}" />
+                                <TextBlock
+                                    Text="{x:Bind FreshnessText, Mode=OneWay}"
+                                    Style="{StaticResource PositionsCellTextStyle}"
+                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                    FontWeight="SemiBold"
+                                    Visibility="{x:Bind IsFresh, Mode=OneWay}" />
+                            </Grid>
+                            <StackPanel
+                                Grid.Column="7"
+                                Orientation="Horizontal"
+                                Spacing="{StaticResource SpacingXs}"
+                                VerticalAlignment="Center"
+                                ToolTipService.ToolTip="{x:Bind DocumentsToolTip, Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind DocumentsToolTip, Mode=OneWay}">
+                                <FontIcon
+                                    Glyph="&#xE8A5;"
+                                    FontSize="14"
+                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                    Opacity="{x:Bind CvOpacity, Mode=OneWay}" />
+                                <FontIcon
+                                    Glyph="&#xE715;"
+                                    FontSize="14"
+                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                    Opacity="{x:Bind CoverLetterOpacity, Mode=OneWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <controls:EmptyState
+                Grid.Row="0"
+                Grid.RowSpan="3"
+                Glyph="&#xE821;"
+                Visibility="{x:Bind ViewModel.ShowEmpty, Mode=OneWay}"
+                Title="{x:Bind ViewModel.EmptyTitle, Mode=OneWay}"
+                Message="{x:Bind ViewModel.EmptyMessage, Mode=OneWay}"
+                ActionText="New position"
+                ActionCommand="{x:Bind ViewModel.NewPositionCommand}" />
+
+            <controls:LoadingOverlay
+                Grid.Row="0"
+                Grid.RowSpan="3"
+                IsLoading="{x:Bind ViewModel.ShowLoadingOverlay, Mode=OneWay}"
+                Label="Loading positions" />
+        </Grid>
+
+        <!-- The drawer: details of the selected position, an in-page column (its width follows the page). -->
+        <Border
+            x:Name="DrawerHost"
+            Grid.Row="2"
+            Grid.Column="1"
+            Width="420"
+            Margin="0,0,16,16"
+            Visibility="{x:Bind ViewModel.IsDrawerOpen, Mode=OneWay}"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource CardCornerRadius}">
+            <Grid>
+                <!-- Nothing selected. -->
+                <Grid Visibility="{x:Bind ViewModel.Drawer.IsEmpty, Mode=OneWay}">
+                    <Button
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="8"
+                        Style="{StaticResource SubtleIconButtonStyle}"
+                        Command="{x:Bind ViewModel.CloseDrawerCommand}"
+                        ToolTipService.ToolTip="Close the details (Esc)"
+                        AutomationProperties.Name="Close the details">
+                        <FontIcon Glyph="&#xE711;" FontSize="12" />
+                    </Button>
+                    <controls:EmptyState
+                        Glyph="&#xE8A5;"
+                        Title="No position selected"
+                        Message="Select a position to see its details." />
+                </Grid>
+
+                <ProgressRing
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsActive="{x:Bind ViewModel.Drawer.ShowSpinner, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.Drawer.ShowSpinner, Mode=OneWay}" />
+
+                <controls:EmptyState
+                    Glyph="&#xE7BA;"
+                    Visibility="{x:Bind ViewModel.Drawer.HasLoadError, Mode=OneWay}"
+                    Title="{x:Bind ViewModel.Drawer.LoadErrorTitle, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.Drawer.LoadErrorMessage, Mode=OneWay}"
+                    ActionText="Retry"
+                    ActionCommand="{x:Bind ViewModel.Drawer.RetryCommand}" />
+
+                <ScrollViewer
+                    Visibility="{x:Bind ViewModel.Drawer.HasDetail, Mode=OneWay}"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+                    <StackPanel Padding="{StaticResource PaddingL}" Spacing="{StaticResource SpacingL}">
+
+                        <!-- Header. -->
+                        <StackPanel Spacing="{StaticResource SpacingS}">
+                            <Grid ColumnSpacing="{StaticResource SpacingXs}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.Drawer.CompanyName, Mode=OneWay}"
+                                    Style="{StaticResource SecondaryTextBlockStyle}"
+                                    VerticalAlignment="Center"
+                                    TextTrimming="CharacterEllipsis"
+                                    IsTextSelectionEnabled="True" />
+                                <Button
+                                    Grid.Column="1"
+                                    Style="{StaticResource SubtleIconButtonStyle}"
+                                    ToolTipService.ToolTip="More actions"
+                                    AutomationProperties.Name="More actions">
+                                    <FontIcon Glyph="&#xE712;" FontSize="14" />
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuFlyoutItem Text="Edit details…" Command="{x:Bind ViewModel.Drawer.EditDetailsCommand}">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE70F;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Text="Copy posting link" Command="{x:Bind ViewModel.Drawer.CopyLinkCommand}">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE8C8;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem Text="Delete position…" Command="{x:Bind ViewModel.Drawer.DeleteCommand}">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE74D;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                                <Button
+                                    Grid.Column="2"
+                                    Style="{StaticResource SubtleIconButtonStyle}"
+                                    Command="{x:Bind ViewModel.CloseDrawerCommand}"
+                                    ToolTipService.ToolTip="Close the details (Esc)"
+                                    AutomationProperties.Name="Close the details">
+                                    <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                </Button>
+                            </Grid>
+                            <TextBlock
+                                Text="{x:Bind ViewModel.Drawer.Title, Mode=OneWay}"
+                                Style="{StaticResource SubtitleTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                IsTextSelectionEnabled="True" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingM}">
+                                <controls:StatusBadge
+                                    PositionStatus="{x:Bind ViewModel.Drawer.Status, Mode=OneWay}"
+                                    Struck="{x:Bind ViewModel.Drawer.IsClosed, Mode=OneWay}" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.Drawer.Location, Mode=OneWay}"
+                                    Style="{StaticResource SecondaryTextBlockStyle}"
+                                    MaxWidth="220"
+                                    VerticalAlignment="Center"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="{x:Bind ViewModel.Drawer.HasLocation, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.Drawer.Location, Mode=OneWay}" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.Drawer.Salary, Mode=OneWay}"
+                                    Style="{StaticResource SecondaryTextBlockStyle}"
+                                    MaxWidth="160"
+                                    VerticalAlignment="Center"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="{x:Bind ViewModel.Drawer.HasSalary, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.Drawer.Salary, Mode=OneWay}" />
+                            </StackPanel>
+                            <HyperlinkButton
+                                Padding="0"
+                                Command="{x:Bind ViewModel.Drawer.OpenPostingCommand}"
+                                Visibility="{x:Bind ViewModel.Drawer.HasUrl, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.Drawer.Url, Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingXs}">
+                                    <FontIcon Glyph="&#xE8A7;" FontSize="12" />
+                                    <TextBlock Text="Open posting" />
+                                </StackPanel>
+                            </HyperlinkButton>
+                            <TextBlock
+                                Text="{x:Bind ViewModel.Drawer.MetaLine, Mode=OneWay}"
+                                Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <InfoBar
+                            Severity="Error"
+                            IsOpen="{x:Bind ViewModel.Drawer.HasActionError, Mode=OneWay}"
+                            Title="{x:Bind ViewModel.Drawer.ActionErrorTitle, Mode=OneWay}"
+                            Message="{x:Bind ViewModel.Drawer.ActionErrorMessage, Mode=OneWay}"
+                            CloseButtonCommand="{x:Bind ViewModel.Drawer.DismissActionErrorCommand}" />
+
+                        <!-- Tracking. -->
+                        <StackPanel Spacing="{StaticResource SpacingS}">
+                            <TextBlock Text="Tracking" Style="{StaticResource SectionTextBlockStyle}" />
+                            <Grid ColumnSpacing="{StaticResource SpacingM}" RowSpacing="{StaticResource SpacingS}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Text="Status" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <ComboBox
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    MinWidth="170"
+                                    ItemsSource="{x:Bind ViewModel.Drawer.StatusLabels}"
+                                    SelectedIndex="{x:Bind ViewModel.Drawer.StatusIndex, Mode=TwoWay}"
+                                    AutomationProperties.Name="Status" />
+
+                                <TextBlock Grid.Row="1" Text="Applied" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource SpacingXs}">
+                                    <CalendarDatePicker
+                                        MinWidth="170"
+                                        PlaceholderText="Not applied"
+                                        Date="{x:Bind ViewModel.Drawer.AppliedDate, Mode=TwoWay}"
+                                        AutomationProperties.Name="Application date" />
+                                    <Button
+                                        Style="{StaticResource SubtleIconButtonStyle}"
+                                        Command="{x:Bind ViewModel.Drawer.ClearAppliedDateCommand}"
+                                        Visibility="{x:Bind ViewModel.Drawer.HasAppliedDate, Mode=OneWay}"
+                                        ToolTipService.ToolTip="Clear the date"
+                                        AutomationProperties.Name="Clear the application date">
+                                        <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                    </Button>
+                                    <Button
+                                        Content="Today"
+                                        Command="{x:Bind ViewModel.Drawer.SetAppliedTodayCommand}"
+                                        Visibility="{x:Bind ui:Fmt.Collapsed(ViewModel.Drawer.HasAppliedDate), Mode=OneWay}"
+                                        ToolTipService.ToolTip="Set the application date to today" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="2" Text="Interviewed" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <TextBlock
+                                    Grid.Row="2"
+                                    Grid.Column="1"
+                                    Text="{x:Bind ViewModel.Drawer.InterviewedText, Mode=OneWay}"
+                                    VerticalAlignment="Center"
+                                    ToolTipService.ToolTip="Set when the status changes to Interviewed" />
+
+                                <TextBlock Grid.Row="3" Text="Rejected" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <TextBlock
+                                    Grid.Row="3"
+                                    Grid.Column="1"
+                                    Text="{x:Bind ViewModel.Drawer.RejectedText, Mode=OneWay}"
+                                    VerticalAlignment="Center"
+                                    ToolTipService.ToolTip="Set when the status changes to Rejected" />
+
+                                <TextBlock Grid.Row="4" Text="Next action" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <TextBox
+                                    x:Name="NextActionBox"
+                                    Grid.Row="4"
+                                    Grid.Column="1"
+                                    PlaceholderText="e.g. follow up on Friday"
+                                    Text="{x:Bind ViewModel.Drawer.NextAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    LostFocus="NextActionBox_LostFocus"
+                                    KeyDown="NextActionBox_KeyDown"
+                                    AutomationProperties.Name="Next action" />
+
+                                <TextBlock Grid.Row="5" Text="Contact" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <TextBox
+                                    x:Name="ContactBox"
+                                    Grid.Row="5"
+                                    Grid.Column="1"
+                                    PlaceholderText="Recruiter or referrer"
+                                    Text="{x:Bind ViewModel.Drawer.Contact, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    LostFocus="ContactBox_LostFocus"
+                                    KeyDown="ContactBox_KeyDown"
+                                    AutomationProperties.Name="Contact" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Match. -->
+                        <StackPanel Spacing="{StaticResource SpacingS}">
+                            <TextBlock Text="Match" Style="{StaticResource SectionTextBlockStyle}" />
+                            <Grid ColumnSpacing="{StaticResource SpacingS}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <controls:StatusBadge
+                                    Label="{x:Bind ViewModel.Drawer.ScoreText, Mode=OneWay}"
+                                    Tone="{x:Bind ViewModel.Drawer.ScoreTone, Mode=OneWay}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource SpacingS}" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ViewModel.Drawer.ScoreBandLabel, Mode=OneWay}" />
+                                    <TextBlock
+                                        Text="scored against an older profile"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                        VerticalAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.Drawer.IsScoreStale, Mode=OneWay}" />
+                                </StackPanel>
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Text="{x:Bind ViewModel.Drawer.PriorityText, Mode=OneWay}"
+                                    Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                    VerticalAlignment="Center"
+                                    ToolTipService.ToolTip="Match score plus a freshness bonus" />
+                            </Grid>
+                            <TextBlock
+                                Text="{x:Bind ViewModel.Drawer.MatchRationale, Mode=OneWay}"
+                                TextWrapping="Wrap"
+                                IsTextSelectionEnabled="True"
+                                Visibility="{x:Bind ViewModel.Drawer.HasMatchRationale, Mode=OneWay}" />
+                            <TextBlock
+                                Text="Run /match from your agent to score this position."
+                                Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="{x:Bind ui:Fmt.Collapsed(ViewModel.Drawer.HasMatchRationale), Mode=OneWay}" />
+                        </StackPanel>
+
+                        <!-- Application documents. -->
+                        <StackPanel Spacing="{StaticResource SpacingS}">
+                            <TextBlock Text="Application documents" Style="{StaticResource SectionTextBlockStyle}" />
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.Drawer.Documents}" IsTabStop="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PositionDocumentItem">
+                                        <Grid Margin="0,0,0,8" ColumnSpacing="{StaticResource SpacingS}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <FontIcon
+                                                Glyph="{x:Bind Glyph}"
+                                                FontSize="16"
+                                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" Spacing="{StaticResource SpacingXxs}">
+                                                <TextBlock Text="{x:Bind Label}" TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                                                    <controls:StatusBadge Label="{x:Bind StatusLabel}" Tone="{x:Bind StatusTone}" />
+                                                    <TextBlock
+                                                        Text="{x:Bind PagesText}"
+                                                        Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{x:Bind HasPages}" />
+                                                    <TextBlock
+                                                        Text="{x:Bind SentText}"
+                                                        Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{x:Bind IsSent}"
+                                                        ToolTipService.ToolTip="A revision went out with the application" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Button
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Content="{x:Bind OpenLabel}"
+                                                Tag="{x:Bind}"
+                                                Click="DocumentOpen_Click" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                                <Button
+                                    Content="Create tailored CV"
+                                    Command="{x:Bind ViewModel.Drawer.CreateCvCommand}"
+                                    Visibility="{x:Bind ViewModel.Drawer.CanCreateCv, Mode=OneWay}"
+                                    ToolTipService.ToolTip="Copy the base CV for this position" />
+                                <Button
+                                    Content="Create cover letter"
+                                    Command="{x:Bind ViewModel.Drawer.CreateCoverLetterCommand}"
+                                    Visibility="{x:Bind ViewModel.Drawer.CanCreateCoverLetter, Mode=OneWay}"
+                                    ToolTipService.ToolTip="Start a blank cover letter for this position" />
+                                <ProgressRing
+                                    Width="16"
+                                    Height="16"
+                                    IsActive="{x:Bind ViewModel.Drawer.IsBusy, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.Drawer.IsBusy, Mode=OneWay}" />
+                            </StackPanel>
+                            <TextBlock
+                                Text="{x:Bind ViewModel.Drawer.DocumentsHint, Mode=OneWay}"
+                                Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- Prepared application (/prep). -->
+                        <StackPanel Spacing="{StaticResource SpacingS}" Visibility="{x:Bind ViewModel.Drawer.ShowPrep, Mode=OneWay}">
+                            <TextBlock Text="Prepared application" Style="{StaticResource SectionTextBlockStyle}" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.Drawer.PreparedText, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TonePositiveForegroundBrush}"
+                                Visibility="{x:Bind ViewModel.Drawer.HasPreparedText, Mode=OneWay}" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.Drawer.PrepNote, Mode=OneWay}"
+                                TextWrapping="Wrap"
+                                IsTextSelectionEnabled="True"
+                                Visibility="{x:Bind ViewModel.Drawer.HasPrepNote, Mode=OneWay}" />
+                            <Expander
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Header="{x:Bind ViewModel.Drawer.PrepAnswersHeader, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.Drawer.HasPrepAnswers, Mode=OneWay}">
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.Drawer.PrepAnswers, Mode=OneWay}" IsTabStop="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PrepAnswer">
+                                            <StackPanel Margin="0,0,0,12" Spacing="{StaticResource SpacingXxs}">
+                                                <TextBlock Text="{x:Bind Question}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{x:Bind Answer}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Expander>
+                        </StackPanel>
+
+                        <!-- Skills. -->
+                        <StackPanel Spacing="{StaticResource SpacingS}" Visibility="{x:Bind ViewModel.Drawer.HasSkills, Mode=OneWay}">
+                            <TextBlock Text="Skills" Style="{StaticResource SectionTextBlockStyle}" />
+                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Drawer.Skills, Mode=OneWay}">
+                                <ItemsRepeater.Layout>
+                                    <UniformGridLayout MinItemWidth="104" MinColumnSpacing="4" MinRowSpacing="4" ItemsStretch="Fill" />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PositionSkillItem">
+                                        <Grid ToolTipService.ToolTip="{x:Bind ToolTip}">
+                                            <controls:StatusBadge Label="{x:Bind Name}" Tone="{x:Bind Tone}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                        </StackPanel>
+
+                        <!-- Notes. -->
+                        <StackPanel Spacing="{StaticResource SpacingS}">
+                            <TextBlock Text="Notes" Style="{StaticResource SectionTextBlockStyle}" />
+                            <TextBox
+                                x:Name="NotesBox"
+                                MinHeight="120"
+                                MaxHeight="360"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                PlaceholderText="Interview prep, stories, questions to ask"
+                                Text="{x:Bind ViewModel.Drawer.Notes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                LostFocus="NotesBox_LostFocus"
+                                AutomationProperties.Name="Notes">
+                                <TextBox.KeyboardAccelerators>
+                                    <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveNotesAccelerator_Invoked" />
+                                </TextBox.KeyboardAccelerators>
+                            </TextBox>
+                            <Grid ColumnSpacing="{StaticResource SpacingS}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.Drawer.NotesHint, Mode=OneWay}"
+                                    Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                    VerticalAlignment="Center"
+                                    TextWrapping="Wrap" />
+                                <Button
+                                    Grid.Column="1"
+                                    Content="Save notes"
+                                    Command="{x:Bind ViewModel.Drawer.SaveNotesCommand}"
+                                    ToolTipService.ToolTip="Save the notes (Ctrl+S)" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Comments. -->
+                        <StackPanel Spacing="{StaticResource SpacingS}">
+                            <TextBlock Text="Comments" Style="{StaticResource SectionTextBlockStyle}" />
+                            <Grid ColumnSpacing="{StaticResource SpacingS}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox
+                                    MaxHeight="120"
+                                    AcceptsReturn="True"
+                                    TextWrapping="Wrap"
+                                    PlaceholderText="Something to remember about this posting"
+                                    Text="{x:Bind ViewModel.Drawer.NewComment, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    AutomationProperties.Name="New comment" />
+                                <Button
+                                    Grid.Column="1"
+                                    VerticalAlignment="Bottom"
+                                    Content="Add"
+                                    Command="{x:Bind ViewModel.Drawer.AddCommentCommand}"
+                                    ToolTipService.ToolTip="Add the comment" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.Drawer.Comments, Mode=OneWay}" IsTabStop="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PositionCommentItem">
+                                        <Border Margin="0,0,0,8" Padding="{StaticResource PaddingS}" Style="{StaticResource CardBorderStyle}">
+                                            <StackPanel Spacing="{StaticResource SpacingXxs}">
+                                                <Grid>
+                                                    <TextBlock
+                                                        Text="{x:Bind DateText}"
+                                                        Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                                        VerticalAlignment="Center" />
+                                                    <Button
+                                                        HorizontalAlignment="Right"
+                                                        Style="{StaticResource SubtleIconButtonStyle}"
+                                                        Tag="{x:Bind}"
+                                                        Click="CommentDelete_Click"
+                                                        ToolTipService.ToolTip="Delete comment"
+                                                        AutomationProperties.Name="Delete comment">
+                                                        <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                                    </Button>
+                                                </Grid>
+                                                <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- Description. -->
+                        <StackPanel Spacing="{StaticResource SpacingS}">
+                            <TextBlock Text="Description" Style="{StaticResource SectionTextBlockStyle}" />
+                            <Border Style="{StaticResource CardBorderStyle}" Padding="{StaticResource PaddingM}" Visibility="{x:Bind ViewModel.Drawer.HasDescription, Mode=OneWay}">
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.Drawer.Description, Mode=OneWay}"
+                                    TextWrapping="Wrap"
+                                    IsTextSelectionEnabled="True" />
+                            </Border>
+                            <TextBlock
+                                Text="No description yet. The next /scan fetches detail pages for positions with a URL."
+                                Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="{x:Bind ui:Fmt.Collapsed(ViewModel.Drawer.HasDescription), Mode=OneWay}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</Page>
