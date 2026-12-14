@@ -94,6 +94,23 @@ in `JobTrackerCore`.
 
 ## Packaging
 
+Two ways to ship, both self-contained (.NET and the Windows App SDK are inside) and both with the LaTeX engine,
+the plugin and the browser extension when `scripts\fetch-tectonic.ps1` ran first:
+
+| | Installer (`scripts\installer.ps1`) | MSIX (`scripts\package.ps1`) |
+| --- | --- | --- |
+| Output | `JobTracker-Setup-<version>-x64.exe` (Inno Setup) | `JobTracker_<version>_x64.msix` |
+| Certificate | none needed | required: Windows refuses an MSIX it cannot verify |
+| Installs to | `%LOCALAPPDATA%\Programs\JobTracker`, per user, no administrator rights | the system's package store |
+| First run | SmartScreen warns once ("More info", "Run anyway") until the file is signed | no warning with a trusted certificate |
+| Updates | run a newer setup over it | `.appinstaller` feed (`-UpdateUrl`) |
+| Tested by | `scripts\test-installer.ps1` | `scripts\test-package.ps1` |
+
+The installer is the one to hand out without a certificate. Uninstall is in Settings, Installed apps. The Rust
+core links the C runtime statically (`.cargo/config.toml`) and `scripts\vc-runtime.ps1` copies any Visual C++
+runtime DLL another binary still loads, so a clean Windows 10 or 11 needs nothing else (WebView2 comes with
+Windows 11 and with Edge on Windows 10).
+
 The MSIX package is self-contained (.NET and the Windows App SDK are inside it). User data stays in the real
 `%LOCALAPPDATA%\JobTracker` (file-system write virtualization is off in `Package.appxmanifest`), so the agent and
 other tools see the same folder, and uninstalling the app does not delete it.

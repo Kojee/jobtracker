@@ -195,6 +195,8 @@ Status (2026-12-13), on branch `wave4/windows`, not merged into `main`:
 - Not verified: anything by hand on a real Windows machine (keyboard, dialogs, drag and drop, high DPI, dark
   theme), the browser extension and an agent against the Windows server, a compile started from the installed
   package, arm64.
+- Shipping without a certificate: `scripts/installer.ps1` builds an ordinary per-user `Setup.exe` (Inno Setup,
+  not signed, SmartScreen warns once); CI builds it, installs it silently and tests the installed app.
 - Open: a real signing certificate (or the Store) and an update feed URL for `package.ps1 -UpdateUrl`; the
   server stops when the window closes (no tray); first-run import from the Django data folder.
 
