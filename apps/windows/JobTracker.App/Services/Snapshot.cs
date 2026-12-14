@@ -42,8 +42,11 @@ public static class Snapshot
             }
             if (options.QuitAfterSnapshot)
             {
-                App.Current.Shutdown();
-                Environment.Exit(0);
+                // Close the window the normal way (its Closed handler stops the server and closes the database),
+                // then let WinUI end the message loop. Environment.Exit from inside a dispatcher callback tears
+                // the loop down under CoreMessaging and the process fail-fasts (0xC0000602) on Windows 10.
+                window.Close();
+                Application.Current.Exit();
             }
         };
         timer.Start();
