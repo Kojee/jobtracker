@@ -37,6 +37,8 @@ jobs:
     name: App (build, test, screenshots, installer, package)
     runs-on: windows-latest
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - name: Rust toolchain (rust-toolchain.toml)
@@ -45,6 +47,19 @@ jobs:
         with: { shared-key: "win-release", cache-on-failure: true }
       - uses: actions/setup-dotnet@v4
         with: { global-json-file: apps/windows/global.json }
+
+      # <major>.<minor> from Directory.Build.props, the run number as the patch: every build has its own version,
+      # shown in the app and in the installer's file name. Passed to the app build, the installer and the package.
+      - name: Version of this build
+        id: version
+        shell: pwsh
+        run: |
+          $base = ([xml](Get-Content apps/windows/Directory.Build.props)).Project.PropertyGroup.Version | Select-Object -First 1
+          $parts = $base.Split('.')
+          $version = "$($parts[0]).$($parts[1]).${{ github.run_number }}"
+          "JT_VERSION=$version" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $version"
 
       # Restore and save as separate steps: the plain cache action only saves when the whole job succeeds.
       - name: Restore uniffi-bindgen-cs
@@ -87,7 +102,7 @@ jobs:
       - name: Build the app (unpackaged)
         run: >
           dotnet build apps/windows/JobTracker.App -c Release -p:Platform=x64
-          -p:WindowsPackageType=None -bl:out/logs/app-build.binlog
+          -p:WindowsPackageType=None -p:Version=${{ env.JT_VERSION }} -bl:out/logs/app-build.binlog
 
       - name: Demo data (and compile its documents with the bundled Tectonic)
         shell: pwsh
@@ -120,7 +135,7 @@ jobs:
           choco upgrade innosetup -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw "Installing Inno Setup failed ($LASTEXITCODE)" }
           $exe = Get-ChildItem apps/windows/JobTracker.App/bin -Recurse -Filter JobTracker.exe | Select-Object -First 1
-          apps/windows/scripts/installer.ps1 -Arch x64 -SourceDir $exe.DirectoryName -OutDir out/installer
+          apps/windows/scripts/installer.ps1 -Arch x64 -Version $env:JT_VERSION -SourceDir $exe.DirectoryName -OutDir out/installer
 
       - name: Run the installer and test the installed app
         shell: pwsh
@@ -138,7 +153,7 @@ jobs:
           retention-days: 14
 
       - name: Package (MSIX, self-signed)
-        run: apps/windows/scripts/package.ps1 -Arch x64 -SelfSigned -OutDir out/package
+        run: apps/windows/scripts/package.ps1 -Arch x64 -SelfSigned -Version "${{ env.JT_VERSION }}.0" -OutDir out/package
 
       - name: Install the package and test the installed app
         shell: pwsh
@@ -169,3 +184,41 @@ jobs:
             out/logs
             out/package/*.binlog
           retention-days: 14
+
+  # Every push to main that passes: replace the "latest" pre-release with this build's installer, under its
+  # versioned name and under a fixed name, so one link always downloads the newest build:
+  #   https://github.com/<owner>/<repo>/releases/download/latest/JobTracker-Setup-x64.exe
+  # Pull requests and manual runs only keep the artifact.
+  release:
+    name: Publish the "latest" pre-release
+    needs: [core, app]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: windows-release-latest
+      cancel-in-progress: false
+    steps:
+      - name: Download the installer
+        uses: actions/download-artifact@v4
+        with:
+          name: JobTracker-setup
+          path: setup
+
+      - name: Replace the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.app.outputs.version }}
+        run: |
+          set -euo pipefail
+          versioned="setup/JobTracker-Setup-${VERSION}-x64.exe"
+          test -f "$versioned" || { ls -l setup; echo "missing $versioned" >&2; exit 1; }
+          cp "$versioned" setup/JobTracker-Setup-x64.exe
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest --prerelease --target "$GITHUB_SHA" \
+            --title "JobTracker ${VERSION} (latest build of main)" \
+            --notes "Windows installer built from ${GITHUB_SHA::7} by run ${GITHUB_RUN_NUMBER}. Not signed: SmartScreen may say \"Windows protected your PC\"; choose More info, then Run anyway. Replaced on every push to main." \
+            "$versioned" setup/JobTracker-Setup-x64.exe
