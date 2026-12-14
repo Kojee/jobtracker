@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Applications sent per day (stacked with interviews and rejections), counters, and the list of applications
-/// oldest first (ApplicationsView.vue). Selecting a row shows a read-only summary in the inspector.
+/// oldest first (ApplicationsView.vue). Selecting a row opens the same position drawer as the Positions page.
 struct ApplicationsView: View {
     @Environment(\.core) private var core
 
@@ -41,9 +41,15 @@ struct ApplicationsView: View {
         .searchable(text: $search, placement: .toolbar, prompt: "Company or title")
         .inspector(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
             Group {
-                if let id = selection { ApplicationSummaryPanel(id: id) }
+                if let id = selection {
+                    PositionDrawer(positionId: id,
+                                   onChanged: { _ in Task { await reload() } },
+                                   onDeleted: { id in removeRow(id) },
+                                   onOpenDocument: { core.openDocumentEditor($0.id) })
+                        .id(id)
+                }
             }
-            .inspectorColumnWidth(min: 260, ideal: 320, max: 440)
+            .inspectorColumnWidth(min: 360, ideal: 440, max: 640)
         }
         .task { await reload() }
     }
@@ -105,6 +111,11 @@ struct ApplicationsView: View {
                 ContentUnavailableView.search(text: search)
             }
         }
+    }
+
+    private func removeRow(_ id: Int64) {
+        rows.removeAll { $0.id == id }
+        if selection == id { selection = nil }
     }
 
     private func reload() async {
