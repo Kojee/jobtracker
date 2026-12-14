@@ -98,8 +98,8 @@ or with an empty string when the client did not pass it.
 
 The skills use these tools (inputs and outputs are defined in `core/crates/types/src/mcp.rs`):
 
-- scan: `scan_companies`, `get_snapshot_text`, `apply_scan`, `update_company`, `list_captures`, `get_capture_text`,
-  `apply_capture`, `skip_capture`, `fetch_details`, `status`
+- scan: `scan_companies`, `get_snapshot_text`, `apply_scan`, `create_company`, `update_company`, `list_captures`,
+  `get_capture_text`, `apply_capture`, `skip_capture`, `fetch_details`, `status`
 - match, skills, profile: `export_matches`, `apply_matches`, `export_skills`, `apply_skills`, `list_skills`,
   `export_profile`, `apply_profile`
 - documents: `find_positions`, `export_tailor`, `apply_tailor`, `compile_latex`, `export_prep`, `apply_prep`

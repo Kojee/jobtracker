@@ -13,6 +13,11 @@ JSON. Work autonomously; only stop for questions you truly cannot answer.
 Call `scan_companies` with `{}`.
 Options: `company_ids: [<id>, ...]` to scan specific companies, `include_unscrapable: true` to retry blocked ones.
 
+To follow a company the tracker does not have yet (the user names one, or `results` is empty because no companies
+are tracked), add it with `create_company` `{"name": "...", "careers_url": "<page listing its open positions>"}`
+(`website` and `notes` optional). A name already in the tracker comes back with `created: false` and is left as it
+was. Then scan the new ones with `{"company_ids": [<id>, ...]}`.
+
 The output has `filters` (title keywords, excluded title keywords, allowed locations, excluded locations), `results` per company and `snapshots_to_review`.
 Companies on a known ATS (Ashby, Lever, Greenhouse, Workable, SmartRecruiters, Workday, Deel, Gem, ...) are parsed
 and saved automatically (`status: auto`). Companies with `status: error` could not be fetched at all. The rest are

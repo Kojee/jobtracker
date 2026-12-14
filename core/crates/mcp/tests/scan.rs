@@ -215,6 +215,46 @@ fn apply_scan_jobs_empty_and_illegible() {
 }
 
 #[test]
+fn create_company_adds_once_and_is_scannable() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let core = core_with(StaticClient::default(), tmp.path());
+    let out = call(
+        &core,
+        "create_company",
+        json!({"name": "  Axpo Italia ", "careers_url": " https://jobs.axpo.example/it ", "website": "https://axpo.example", "notes": "Genova desk"}),
+    );
+    assert_eq!(out["created"], true);
+    let c = &out["company"];
+    assert_eq!(c["name"], "Axpo Italia");
+    assert_eq!(c["careers_url"], "https://jobs.axpo.example/it");
+    assert_eq!(c["website"], "https://axpo.example");
+    assert_eq!(c["notes"], "Genova desk");
+    assert_eq!(c["scrape_status"], "untested");
+    let id = c["id"].as_i64().expect("id");
+    let scannable = companies::list_scannable(&core.db, &[], false).expect("scannable");
+    assert_eq!(scannable.iter().map(|c| c.id).collect::<Vec<_>>(), vec![id]);
+
+    // Same name, other case: the existing company comes back unchanged.
+    let again = call(
+        &core,
+        "create_company",
+        json!({"name": "axpo italia", "careers_url": "https://other.example/jobs"}),
+    );
+    assert_eq!(again["created"], false);
+    assert_eq!(again["company"]["id"], id);
+    assert_eq!(again["company"]["careers_url"], "https://jobs.axpo.example/it");
+    assert_eq!(companies::list(&core.db).expect("list").len(), 1);
+
+    // Only the name is required.
+    let bare = call(&core, "create_company", json!({"name": "Statkraft"}));
+    assert_eq!(bare["created"], true);
+    assert_eq!(bare["company"]["careers_url"], "");
+
+    assert!(call_tool(&core, "create_company", json!({"name": "   "})).is_err());
+    assert!(call_tool(&core, "create_company", json!({"careers_url": "https://x.example"})).is_err());
+}
+
+#[test]
 fn update_company_is_partial() {
     let tmp = tempfile::tempdir().expect("tmp");
     let core = core_with(StaticClient::default(), tmp.path());
@@ -391,7 +431,7 @@ fn status_counts() {
 fn tools_with_all_default_inputs_accept_null() {
     let tmp = tempfile::tempdir().expect("tmp");
     let core = core_with(StaticClient::default(), tmp.path());
-    let scan_tools: Vec<_> = tools().into_iter().take(10).collect();
+    let scan_tools: Vec<_> = tools().into_iter().take(11).collect();
     for name in ["scan_companies", "list_captures", "fetch_details", "status"] {
         let t = scan_tools.iter().find(|t| t.name == name).expect("tool");
         (t.handler)(&core, Value::Null).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -401,6 +441,7 @@ fn tools_with_all_default_inputs_accept_null() {
     for name in [
         "get_snapshot_text",
         "apply_scan",
+        "create_company",
         "update_company",
         "get_capture_text",
         "apply_capture",

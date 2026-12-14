@@ -1,5 +1,5 @@
-//! Scan tools (package 10): scan_companies, get_snapshot_text, apply_scan, update_company, list_captures,
-//! get_capture_text, apply_capture, skip_capture, fetch_details, status.
+//! Scan tools (package 10): scan_companies, get_snapshot_text, apply_scan, create_company, update_company,
+//! list_captures, get_capture_text, apply_capture, skip_capture, fetch_details, status.
 //! Ports `fetch_listings.py`, `apply_scan.py`, `captures.py`, `fetch_details.py`, `status.py` over
 //! `model` + `scrape` + `adapters`. Snapshot files go under `<data_dir>/snapshots/<yyyymmdd>/`.
 
@@ -9,16 +9,17 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Condvar, Mutex};
 
 use model::captures::{self, CapturePatch};
-use model::companies::{self, CompanyPatch};
+use model::companies::{self, CompanyPatch, NewCompany};
 use model::scans::{self, NewSnapshot, SnapshotPatch};
 use model::{positions, profile, services};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use types::domain::{CaptureStatus, Company, Id, Position, ScanSummary, ScrapeStatus, SnapshotStatus, Source};
 use types::mcp::{
-    ApplyCaptureInput, ApplyCaptureOutput, ApplyScanInput, ApplyScanOutput, CaptureSummary, FetchDetailResult,
-    FetchDetailsInput, GetCaptureTextInput, GetSnapshotTextInput, ScanCompaniesInput, ScanCompaniesOutput,
-    ScanCompanyResult, ScanResultStatus, SkipCaptureInput, StatusOutput, TextChunk, UpdateCompanyInput,
+    ApplyCaptureInput, ApplyCaptureOutput, ApplyScanInput, ApplyScanOutput, CaptureSummary, CreateCompanyInput,
+    CreateCompanyOutput, FetchDetailResult, FetchDetailsInput, GetCaptureTextInput, GetSnapshotTextInput,
+    ScanCompaniesInput, ScanCompaniesOutput, ScanCompanyResult, ScanResultStatus, SkipCaptureInput, StatusOutput,
+    TextChunk, UpdateCompanyInput,
 };
 use types::scrape::{FetchContext, FetchResult};
 use types::{Error, Result};
@@ -66,6 +67,14 @@ pub fn tools() -> Vec<Tool> {
              description?}], with `complete: true` when it is the full list), `empty: true` (legible page, no \
              matching roles) or `illegible: \"reason\"` (marks the company unscrapable).",
             apply_scan,
+        ),
+        tool(
+            "create_company",
+            "Add a company to follow: `name` (required), `careers_url` (the page listing its open positions, what \
+             scan_companies fetches), `website`, `notes`. A company with the same name (case-insensitive) is not \
+             duplicated: it comes back unchanged with `created: false`; change it with update_company. Returns \
+             {created, company}.",
+            create_company,
         ),
         tool(
             "update_company",
@@ -186,7 +195,7 @@ fn scan_companies(core: &Core, input: ScanCompaniesInput) -> Result<ScanCompanie
     })
 }
 
-/// One company's fetch outcome → DB rows and the result entry (the body of the loop in fetch_listings.py).
+/// One company's fetch outcome â†’ DB rows and the result entry (the body of the loop in fetch_listings.py).
 fn record_listing(core: &Core, run_id: Id, c: &Company, res: Result<FetchResult>) -> Result<ScanCompanyResult> {
     let db = &core.db;
     let mut entry = ScanCompanyResult {
@@ -410,6 +419,24 @@ fn apply_scan(core: &Core, input: ApplyScanInput) -> Result<ApplyScanOutput> {
     })
 }
 
+// --------------------------------------------------------------------------------------- create_company
+
+fn create_company(core: &Core, input: CreateCompanyInput) -> Result<CreateCompanyOutput> {
+    if input.name.trim().is_empty() {
+        return Err(Error::Invalid("create_company: name is required".into()));
+    }
+    let (company, created) = companies::get_or_create(
+        &core.db,
+        &NewCompany {
+            name: input.name,
+            careers_url: input.careers_url,
+            website: input.website,
+            notes: input.notes,
+        },
+    )?;
+    Ok(CreateCompanyOutput { created, company })
+}
+
 // --------------------------------------------------------------------------------------- update_company
 
 /// Returns the updated company row (`types::domain::Company`).
@@ -612,7 +639,7 @@ mod tests {
     #[test]
     fn slug_matches_python() {
         assert_eq!(slug("Black Forest Labs!"), "black-forest-labs");
-        assert_eq!(slug("--Ünox S.p.A."), "nox-s-p-a");
+        assert_eq!(slug("--Ãœnox S.p.A."), "nox-s-p-a");
         assert_eq!(slug(&"a b".repeat(40)).chars().count(), 60);
     }
 
@@ -626,6 +653,6 @@ mod tests {
     #[test]
     fn tool_names_and_order() {
         let names: Vec<_> = tools().iter().map(|t| t.name).collect();
-        assert_eq!(names, crate::TOOL_NAMES[..10].to_vec());
+        assert_eq!(names, crate::TOOL_NAMES[..11].to_vec());
     }
 }
