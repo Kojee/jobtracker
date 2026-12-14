@@ -3,8 +3,8 @@
 //! used to be exchanged through files under `data/exchange/` is returned inline.
 //!
 //! Tool names, in the order the prompts use them:
-//! scan:  scan_companies, get_snapshot_text, apply_scan, update_company, list_captures, get_capture_text,
-//!        apply_capture, skip_capture, fetch_details, status
+//! scan:  scan_companies, get_snapshot_text, apply_scan, create_company, update_company, list_captures,
+//!        get_capture_text, apply_capture, skip_capture, fetch_details, status
 //! match: export_matches, apply_matches, export_skills, apply_skills, list_skills, export_profile, apply_profile
 //! docs:  find_positions, export_tailor, apply_tailor, compile_latex, export_prep, apply_prep
 
@@ -12,7 +12,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::domain::{Id, LatexError, QuestionAnswer, ScanSummary};
+use crate::domain::{Company, Id, LatexError, QuestionAnswer, ScanSummary};
 use crate::filters::ScanFilters;
 use crate::scrape::Job;
 
@@ -148,6 +148,26 @@ pub struct UpdateCompanyInput {
     pub scrape_note: Option<String>,
     #[serde(default)]
     pub notes: Option<String>,
+}
+
+/// Add a company to follow. A company whose name matches case-insensitively is returned unchanged instead.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct CreateCompanyInput {
+    pub name: String,
+    /// The page that lists the company's open positions; what scan_companies fetches.
+    #[serde(default)]
+    pub careers_url: String,
+    #[serde(default)]
+    pub website: String,
+    #[serde(default)]
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateCompanyOutput {
+    /// False when a company with this name already existed; it is returned as it was.
+    pub created: bool,
+    pub company: Company,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

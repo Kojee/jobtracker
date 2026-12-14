@@ -137,6 +137,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "scan_companies",
     "get_snapshot_text",
     "apply_scan",
+    "create_company",
     "update_company",
     "list_captures",
     "get_capture_text",

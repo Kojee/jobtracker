@@ -134,8 +134,21 @@ pub fn create(db: &Db, new: &NewCompany) -> Result<Company> {
 /// Case-insensitive lookup by name, creating the company when missing (`captures apply`). Returns
 /// (company, created).
 pub fn get_or_create_by_name(db: &Db, name: &str, careers_url: &str) -> Result<(Company, bool)> {
+    get_or_create(
+        db,
+        &NewCompany {
+            name: name.to_string(),
+            careers_url: careers_url.to_string(),
+            ..Default::default()
+        },
+    )
+}
+
+/// Case-insensitive lookup by `new.name`, creating the company from `new` when missing. An existing company is
+/// returned unchanged. Returns (company, created).
+pub fn get_or_create(db: &Db, new: &NewCompany) -> Result<(Company, bool)> {
     let c = db.conn();
-    let name = name.trim();
+    let name = new.name.trim();
     let found = c
         .query_row(
             &format!("SELECT {COLS} FROM company WHERE name = ?1 COLLATE NOCASE ORDER BY id LIMIT 1"),
@@ -147,15 +160,7 @@ pub fn get_or_create_by_name(db: &Db, name: &str, careers_url: &str) -> Result<(
     if let Some(company) = found {
         return Ok((company, false));
     }
-    let company = create_c(
-        &c,
-        &NewCompany {
-            name: name.to_string(),
-            careers_url: careers_url.to_string(),
-            ..Default::default()
-        },
-    )?;
-    Ok((company, true))
+    Ok((create_c(&c, new)?, true))
 }
 
 pub fn update(db: &Db, id: Id, patch: &CompanyPatch) -> Result<Company> {
