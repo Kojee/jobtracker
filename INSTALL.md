@@ -4,6 +4,10 @@ JobTracker keeps your job search on your Mac: companies, positions, CVs, applica
 Your coding agent (Claude Code, or another MCP client) does the reading and scoring by calling the app's local
 server. Nothing leaves your machine except the requests your agent and the careers-page scans make.
 
+The app has this guide built in: **Get started** in the sidebar (or Help → Get Started) shows the same steps with
+your own paths and commands, and ticks each one off as it is done. A new install opens on that page. Section 1
+below is the part you need before the app runs.
+
 Building from source instead: see `apps/macos/README.md`.
 
 ## What you need

@@ -68,6 +68,10 @@ open -W --env JOBTRACKER_DATA_DIR="$PWD/data/dev" --env JOBTRACKER_SECTION=apply
 
 `JOBTRACKER_SECTION` is a `SidebarItem` raw value; `JOBTRACKER_SNAPSHOT_DELAY` (seconds, default 3).
 
+The Get started page (`Views/Guide/`, raw value `guide`) is the in-app version of `INSTALL.md`: keep the two in
+step. `GuideChecklist` decides which steps are done from the profile, the stats and the server status; an empty
+data folder opens on that page.
+
 ## Test
 
 ```sh
