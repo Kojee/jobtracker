@@ -119,6 +119,7 @@
                         IsClosable="False"
                         Title="Could not read your data"
                         IsOpen="{x:Bind ViewModel.HasLoadError, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.HasLoadError, Mode=OneWay}"
                         Message="{x:Bind ViewModel.LoadError, Mode=OneWay}">
                         <InfoBar.ActionButton>
                             <Button Content="Retry" Command="{x:Bind ViewModel.RetryCommand}" />
@@ -179,6 +180,7 @@
                                 Severity="Error"
                                 Title="The server did not start"
                                 IsOpen="{x:Bind ViewModel.Connect.HasServerError, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.Connect.HasServerError, Mode=OneWay}"
                                 Message="{x:Bind ViewModel.Connect.ServerError, Mode=OneWay}"
                                 CloseButtonCommand="{x:Bind ViewModel.Connect.DismissServerErrorCommand}" />
                             <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
@@ -213,6 +215,7 @@
                                     Severity="Warning"
                                     IsClosable="False"
                                     IsOpen="{x:Bind ViewModel.Connect.NoPlugin}"
+                                    Visibility="{x:Bind ViewModel.Connect.NoPlugin}"
                                     Title="The plugin is not included in this build"
                                     Message="{x:Bind cn:ConnectViewModel.PluginMissingText}" />
                                 <controls:CodeBlock Snippet="{x:Bind ViewModel.Connect.MarketplaceAdd}" />
