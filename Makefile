@@ -2,6 +2,7 @@
 #
 #   make install   build (Rust core + Tectonic + Xcode project + app), quit the running app, copy it to /Applications
 #   make plugin    point Claude Code's jobtracker plugin at the installed app's bundled plugin folder
+#   make dist      build and zip the app for sharing: dist/JobTracker-<version>-macos-<arch>.zip
 #   make run       open the installed app
 #
 # The installed app is launched without JOBTRACKER_DATA_DIR, so it always uses
@@ -13,12 +14,15 @@ BUILT    := $(DERIVED)/Build/Products/Release/JobTracker.app
 DEST     := /Applications/JobTracker.app
 PLUGIN   := $(DEST)/Contents/Resources/plugin
 BUNDLE   := net.marcofilippozzi.jobtracker
+VERSION  := $(shell sed -n 's/.*MARKETING_VERSION: *"\(.*\)"/\1/p' $(MACOS)/project.yml)
+DIST     := dist
+ZIP      := $(DIST)/JobTracker-$(VERSION)-macos-$(shell uname -m).zip
 LSREG    := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
-.PHONY: help core tectonic project release install quit plugin run check-data
+.PHONY: help core tectonic project release install dist quit plugin run check-data
 
 help:
-	@sed -n '3,6p' Makefile | sed 's/^# *//'
+	@sed -n '3,7p' Makefile | sed 's/^# *//'
 
 core:
 	$(MACOS)/scripts/build-core.sh --release
@@ -50,6 +54,16 @@ install: release quit check-data
 	ditto "$(BUILT)" "$(DEST)"
 	$(LSREG) -f "$(DEST)"
 	@echo "Installed $(DEST). Run 'make plugin' once if Claude Code's plugin still points at a DerivedData build."
+
+# The zip to hand to someone else. The app is ad-hoc signed, so the receiver has to allow it once (INSTALL.md).
+# A build without the bundled LaTeX engine would compile no CV on a Mac without Tectonic: refuse to ship it.
+dist: release
+	@test -x "$(BUILT)/Contents/Helpers/tectonic" || { echo "Tectonic is not bundled in $(BUILT)" >&2; exit 1; }
+	codesign --verify --deep --strict "$(BUILT)"
+	rm -rf $(DIST) && mkdir -p $(DIST)
+	ditto -c -k --sequesterRsrc --keepParent "$(BUILT)" "$(ZIP)"
+	cp INSTALL.md $(DIST)/
+	@shasum -a 256 "$(ZIP)"
 
 # A saved JOBTRACKER_DATA_DIR user default would override the standard data folder; warn about it.
 check-data:

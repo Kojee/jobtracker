@@ -21,3 +21,4 @@
 *.pfx
 # Tectonic release binary bundled into the app (apps/macos/scripts/fetch-tectonic.sh)
 /apps/macos/Core/Tectonic/
+/dist/
