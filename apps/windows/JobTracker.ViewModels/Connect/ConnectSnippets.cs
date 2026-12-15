@@ -41,6 +41,19 @@ public static class ConnectSnippets
     public static string SlashCommands(string pluginPath) =>
         $"/plugin marketplace add {TrimSeparators(pluginPath)}\n/plugin install jobtracker@jobtracker";
 
+    /// <summary>After installing a newer app: refresh Claude Code's copy of the plugin.</summary>
+    public const string PluginUpdateCommands =
+        "claude plugin marketplace update jobtracker\nclaude plugin update jobtracker@jobtracker";
+
+    /// <summary>When the update did not take: remove and install again (the token has to be entered again).</summary>
+    public static string PluginReinstallCommands(string pluginPath) =>
+        $"claude plugin marketplace remove jobtracker\n{MarketplaceAddCommand(pluginPath)}\n{PluginInstallCommand}";
+
+    public const string PluginRemoveCommands =
+        "claude plugin uninstall jobtracker@jobtracker\nclaude plugin marketplace remove jobtracker";
+
+    public const string PluginConfigureCommand = "claude plugin configure jobtracker@jobtracker";
+
     /// <summary>
     /// Project-level <c>.mcp.json</c> for a manual Claude Code setup (no plugin): the plugin's server with the values
     /// substituted. <c>type: "http"</c> is Claude Code's name for streamable HTTP.

@@ -1,11 +1,14 @@
-# Installing JobTracker (macOS)
+# Installing JobTracker
 
-JobTracker keeps your job search on your Mac: companies, positions, CVs, applications. It has no AI of its own.
+This guide follows macOS. On Windows the steps are the same except for installing, updating and removing the app: see
+[On Windows](#on-windows).
+
+JobTracker keeps your job search on your computer: companies, positions, CVs, applications. It has no AI of its own.
 Your coding agent (Claude Code, or another MCP client) does the reading and scoring by calling the app's local
 server. Nothing leaves your machine except the requests your agent and the careers-page scans make.
 
 The app has this guide built in: **Get started** in the sidebar (or Help → Get Started) shows the same steps with
-your own paths and commands, and ticks each one off as it is done. A new install opens on that page. Section 1
+your own paths and commands, and ticks each one off as it is done (on Windows: also with F1). A new install opens on that page. Section 1
 below is the part you need before the app runs.
 
 Building from source instead: see `apps/macos/README.md`.
@@ -122,3 +125,21 @@ and Saved answers, plus the CV and letter prepared for that position.
 Delete `/Applications/JobTracker.app` and, to remove your data too, `~/Library/Application Support/JobTracker`.
 Remove the plugin with `claude plugin uninstall jobtracker@jobtracker` and
 `claude plugin marketplace remove jobtracker`.
+
+## On Windows
+
+You need Windows 10 (version 2004) or later on an x64 PC. The app looks and works the same; these parts differ.
+
+- **Install.** Run `JobTracker-Setup-<version>-x64.exe`. It is not signed, so SmartScreen may say "Windows protected
+  your PC": choose **More info**, then **Run anyway**. It installs for your user only, without administrator rights,
+  and you do not pick or move any folder. The server indicator is in the title bar.
+- **Connect Claude Code.** Run the commands from the Connect page in PowerShell. The plugin folder is
+  `%LOCALAPPDATA%\JobTracker\plugin`, a copy the app keeps up to date at a path that does not change.
+- **LaTeX.** The app comes with the packages most CVs use, so the first compile does not download 55 MB. A CV that
+  needs another package downloads it the first time.
+- **Extension.** It works in Chrome and Edge (`edge://extensions`).
+- **Data.** It lives in `%LOCALAPPDATA%\JobTracker`.
+- **Updating.** Run the newer setup file, open JobTracker once so it refreshes its copy of the plugin, then refresh
+  the plugin in Claude Code with the same commands as above. To reinstall it, use the plugin folder above.
+- **Removing it.** Windows Settings → Apps → Installed apps. Your data stays; delete `%LOCALAPPDATA%\JobTracker` to
+  remove it too. Remove the plugin with the commands above.
