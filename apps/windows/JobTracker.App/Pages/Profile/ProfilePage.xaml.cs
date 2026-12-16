@@ -27,9 +27,20 @@ public sealed partial class ProfilePage : Page
         InitializeComponent();
     }
 
+    /// <summary>Refreshes the page while it is shown, when an agent or the extension changes the data.</summary>
+    private IDisposable? _live;
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        _live?.Dispose();
+        _live = null;
+    }
+
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        _live ??= App.Current.Core.OnDataChanged(ViewModel.RefreshAsync);
         await ViewModel.LoadAsync();
         ApplyDetail(App.Current.Options.Detail);
     }

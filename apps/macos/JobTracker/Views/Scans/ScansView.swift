@@ -48,6 +48,12 @@ struct ScansView: View {
             }
             .navigationTitle("Scans")
             .task { await loadRuns() }
+            .onChange(of: core.dataVersion) { _, _ in
+                Task {
+                    await loadRuns()
+                    await loadSnapshots(quiet: true)
+                }
+            }
             .task(id: SnapshotQuery(runId: selectedRun, status: statusFilter)) { await loadSnapshots() }
     }
 
@@ -227,11 +233,12 @@ struct ScansView: View {
         }
     }
 
-    private func loadSnapshots() async {
+    /// `quiet`: a refresh because the data changed elsewhere, without the loading indicator.
+    private func loadSnapshots(quiet: Bool = false) async {
         // Wait for the runs: the first query should be the latest run's, not every run's.
         guard runs.value != nil else { return }
         let previous = snapshots.value
-        snapshots = .loading
+        if !quiet || previous == nil { snapshots = .loading }
         do {
             snapshots = .loaded(try await core.listSnapshots(runId: selectedRun, status: statusFilter))
         } catch is CancellationError {

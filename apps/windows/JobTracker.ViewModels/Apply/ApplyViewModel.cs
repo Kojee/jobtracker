@@ -85,6 +85,9 @@ public sealed partial class ApplyViewModel : ObservableObject
     public bool ShowsLoading => IsLoading && Cards.Count == 0;
     public string CountText => Cards.Count.ToString();
 
+    /// <summary>The data changed elsewhere. Cards keep their selection; the overlay only shows on an empty queue.</summary>
+    public Task RefreshAsync() => LoadAsync();
+
     [RelayCommand]
     public async Task LoadAsync()
     {

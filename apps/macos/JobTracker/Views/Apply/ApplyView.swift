@@ -59,6 +59,7 @@ struct ApplyView: View {
             Text("This freezes the CV and cover letter as the sent versions.")
         }
         .task { await reload() }
+        .onChange(of: core.dataVersion) { _, _ in Task { await reload(quiet: true) } }
     }
 
     private var confirmTitle: String {
@@ -125,8 +126,9 @@ struct ApplyView: View {
 
     // MARK: loading and writing
 
-    private func reload() async {
-        state = .loading
+    /// `quiet`: a refresh because the data changed elsewhere: no loading state, focus left where it is.
+    private func reload(quiet: Bool = false) async {
+        if !quiet || state.value == nil { state = .loading }
         do {
             let loaded = try await core.applyQueue()
             rows = loaded
@@ -135,7 +137,7 @@ struct ApplyView: View {
             details = details.filter { ids.contains($0.key) }
             documents = documents.filter { ids.contains($0.key) }
             if selection == nil || !ids.contains(selection ?? -1) { selection = loaded.first?.id }
-            focused = true
+            if !quiet { focused = true }
             await loadExtras(for: loaded)
         } catch {
             state = .failed(AppError(error))

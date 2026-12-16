@@ -13,6 +13,7 @@ final class PreviewCore: CoreProviding {
     var serverStatus: ServerStatus?
     var stats: CoreStats?
     var lastError: AppError?
+    var dataVersion = 0
 
     var companies: [CompanyRow]
     var positions: [PositionRow]

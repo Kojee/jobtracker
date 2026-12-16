@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !AppEnvironment.isRunningTests else { return }
         Task {
             await client.bootstrap(startServer: AppSettings.launchServerAtStartup)
+            client.watchForChanges { NSApp.isActive }
             DocumentEditorHost.shared.install(core: client)
             DebugLaunchOptions.scheduleSnapshotIfRequested()
         }

@@ -439,6 +439,12 @@ impl Core {
         }))
     }
 
+    /// Changes whenever the data changes (the app, its server and agents, or another process). Poll it and reload
+    /// what is shown when it moves.
+    pub fn change_counter(&self) -> Result<u64, CoreError> {
+        Ok(self.db().change_counter()?)
+    }
+
     /// `status` tool output as JSON (`types::mcp::StatusOutput`).
     pub fn stats_json(&self) -> Result<String, CoreError> {
         let value = match mcp::call_tool(&self.inner, "status", serde_json::json!({})) {

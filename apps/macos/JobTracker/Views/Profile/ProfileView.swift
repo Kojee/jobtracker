@@ -35,6 +35,7 @@ struct ProfileView: View {
         }
         .navigationTitle("Profile")
         .task { await load() }
+        .onChange(of: core.dataVersion) { _, _ in Task { await refresh() } }
         .sheet(item: $placeholderDocument) { ProfileDocumentPlaceholder(document: $0) }
     }
 
@@ -204,6 +205,12 @@ struct ProfileView: View {
         } catch {
             state = .failed(AppError(error))
         }
+    }
+
+    /// The data changed elsewhere: show it, keeping drafts the user has not saved.
+    private func refresh() async {
+        guard state.value != nil, let profile = try? await core.profile() else { return }
+        apply(profile, resetDrafts: false)
     }
 
     /// Stores a fresh profile; drafts are reset to it on load, or when they had no unsaved edits.

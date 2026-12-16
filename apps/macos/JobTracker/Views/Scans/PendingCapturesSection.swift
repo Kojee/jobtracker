@@ -33,7 +33,7 @@ struct PendingCapturesSection: View {
                     .loadingOverlay(state.isLoading)
             }
         }
-        .task { await reload() }
+        .task(id: core.dataVersion) { await reload() }
     }
 
     private var table: some View {

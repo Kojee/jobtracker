@@ -258,6 +258,21 @@ public sealed partial class ProfileViewModel : ObservableObject
     [RelayCommand]
     private Task RetryAsync() => LoadAsync();
 
+    /// <summary>The data changed elsewhere: show it, keeping drafts the user has not saved.</summary>
+    public async Task RefreshAsync()
+    {
+        if (Profile is null) return;
+        try
+        {
+            Apply(await _core.ProfileAsync(), resetDrafts: false);
+        }
+        catch (AppError)
+        {
+            // Shown on the next save or load; a background refresh does not interrupt.
+        }
+        await Answers.LoadAsync();
+    }
+
     /// <summary>
     /// Store a fresh profile. Drafts are reset to it on load, or when they had no unsaved edits (so an edit in
     /// progress survives a save of another section).

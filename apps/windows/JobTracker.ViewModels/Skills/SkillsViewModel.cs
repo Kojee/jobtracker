@@ -110,10 +110,13 @@ public sealed partial class SkillsViewModel : ObservableObject
 
     // ---- loading
 
-    public async Task LoadAsync()
+    /// <summary>The data changed elsewhere: reload without the loading overlay.</summary>
+    public Task RefreshAsync() => LoadAsync(quiet: true);
+
+    public async Task LoadAsync(bool quiet = false)
     {
         var query = ++_loadQuery;
-        IsLoading = true;
+        IsLoading = !quiet;
         try
         {
             var summary = await _core.SkillsAsync(IncludeClosed == true);

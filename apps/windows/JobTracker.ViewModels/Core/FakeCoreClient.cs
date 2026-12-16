@@ -17,6 +17,7 @@ public sealed partial class FakeCoreClient : ObservableObject, ICoreClient
     [ObservableProperty] public partial ServerStatus? ServerStatus { get; set; }
     [ObservableProperty] public partial CoreStats? Stats { get; set; }
     [ObservableProperty] public partial AppError? LastError { get; set; }
+    [ObservableProperty] public partial int DataVersion { get; set; }
 
     public List<CompanyRow> Companies { get; set; }
     public List<PositionRow> Positions { get; set; }
@@ -50,6 +51,19 @@ public sealed partial class FakeCoreClient : ObservableObject, ICoreClient
     }
 
     public void Report(Exception error) => LastError = AppError.From(error);
+
+    /// <summary>Set it to make the next <see cref="CheckForChangesAsync"/> report a change (as an agent's write would).</summary>
+    public bool ChangedElsewhere { get; set; }
+
+    public async Task<bool> CheckForChangesAsync()
+    {
+        Calls.Add("CheckForChanges");
+        if (!ChangedElsewhere) return false;
+        ChangedElsewhere = false;
+        DataVersion++;
+        await RefreshStatsAsync();
+        return true;
+    }
 
     public Task RefreshStatsAsync()
     {

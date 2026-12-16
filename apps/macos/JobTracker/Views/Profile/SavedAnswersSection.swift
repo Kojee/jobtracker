@@ -39,7 +39,7 @@ struct SavedAnswersSection: View {
             }
             .loadingOverlay(answers.isLoading)
         }
-        .task { await load() }
+        .task(id: core.dataVersion) { await load() }
         .confirmationDialog(deleteTitle, isPresented: deleteBinding, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 if let row = pendingDelete { Task { await delete(row) } }

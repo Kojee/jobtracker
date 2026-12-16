@@ -145,6 +145,9 @@ public sealed partial class ApplicationsViewModel : ObservableObject
         if (row is not null) _shell.ShowPosition(row.Id);
     }
 
+    /// <summary>The data changed elsewhere. The overlay only shows on an empty list.</summary>
+    public Task RefreshAsync() => LoadAsync();
+
     [RelayCommand]
     public async Task LoadAsync()
     {
