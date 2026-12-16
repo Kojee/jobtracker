@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
         [AppPage.Applications] = typeof(ApplicationsPage),
         [AppPage.Profile] = typeof(ProfilePage),
         [AppPage.Connect] = typeof(ConnectPage),
+        [AppPage.Guide] = typeof(GuidePage),
     };
 
     public ShellViewModel ViewModel { get; }
@@ -61,7 +62,7 @@ public sealed partial class MainWindow : Window
     public void OnCoreReady()
     {
         var options = App.Current.Options;
-        var page = AppPages.FromKey(options.Section) ?? AppPages.FromKey(App.Current.Settings.LastPage) ?? AppPage.Positions;
+        var page = AppPages.Initial(options.Section, App.Current.Settings.LastPage, App.Current.Core.Stats);
         if (string.Equals(options.Section, "settings", StringComparison.OrdinalIgnoreCase)) NavView.SelectedItem = NavView.SettingsItem;
         else Navigate(page);
         if (options.Document is { } document && App.Current.Core.IsReady) App.Current.Shell.OpenDocumentEditor(document);
@@ -96,8 +97,9 @@ public sealed partial class MainWindow : Window
         foreach (var group in Enum.GetValues<AppPageGroup>())
         {
             NavView.MenuItems.Add(new NavigationViewItemHeader { Content = AppPages.GroupTitle(group) });
-            foreach (var entry in ViewModel.Entries.Where(e => e.Info.Group == group))
+            foreach (var info in AppPages.InGroup(group))
             {
+                var entry = ViewModel.Entries.Single(e => e.Info.Page == info.Page);
                 var badge = new InfoBadge { Value = entry.Badge, Visibility = entry.HasBadge ? Visibility.Visible : Visibility.Collapsed };
                 var item = new NavigationViewItem
                 {
@@ -135,6 +137,8 @@ public sealed partial class MainWindow : Window
         {
             Add(VirtualKey.Number0 + info.Number, VirtualKeyModifiers.Control, () => Navigate(info.Page));
         }
+        // F1 is where Windows users look for help: the guide is the app's help page.
+        Add(VirtualKey.F1, VirtualKeyModifiers.None, () => Navigate(AppPage.Guide));
         Add(VirtualKey.F5, VirtualKeyModifiers.None, () => ViewModel.RefreshCommand.Execute(null));
         Add(VirtualKey.R, VirtualKeyModifiers.Control, () => ViewModel.RefreshCommand.Execute(null));
         // Ctrl+, opens Settings (VK_OEM_COMMA has no VirtualKey name).

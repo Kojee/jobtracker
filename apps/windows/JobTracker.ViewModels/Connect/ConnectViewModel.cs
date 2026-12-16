@@ -251,7 +251,8 @@ public sealed partial class ConnectViewModel : ObservableObject
 
     public bool HasCopyFeedback => CopyFeedback.Length > 0;
 
-    private void Copy(string text, string what)
+    /// <summary>Copy and show the feedback. The guide's own snippets go through it too.</summary>
+    internal void Copy(string text, string what)
     {
         if (text.Length == 0) return;
         _shell.CopyToClipboard(text);

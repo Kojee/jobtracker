@@ -51,11 +51,15 @@ For scripts, CI and agents. Each has an environment variable of the same meaning
 | Option | Environment | |
 | --- | --- | --- |
 | `--data-dir <path>` | `JOBTRACKER_DATA_DIR` | Data folder. Default `%LOCALAPPDATA%\JobTracker`, or the one chosen in Settings. |
-| `--section <key>` | `JOBTRACKER_SECTION` | Page to open: `positions`, `apply`, `applications`, `companies`, `scans`, `skills`, `profile`, `connect`, `settings`. |
+| `--section <key>` | `JOBTRACKER_SECTION` | Page to open: `positions`, `apply`, `applications`, `companies`, `scans`, `skills`, `profile`, `connect`, `guide`, `settings`. |
 | `--document <id>` | `JOBTRACKER_DOCUMENT` | Also open the editor of this document. |
 | `--snapshot <png>` | `JOBTRACKER_SNAPSHOT` | Write a PNG of the window after `--snapshot-delay` seconds (default 3). |
 | `--quit` | `JOBTRACKER_SNAPSHOT_QUIT=1` | Quit after the snapshot. |
 | `--no-server` | `JOBTRACKER_NO_SERVER=1` | Do not start the local server. |
+
+The Get started page (`Pages/Guide/`, also F1) is the in-app version of `INSTALL.md`, and an empty data folder opens on
+it. Keep its texts in step with `INSTALL.md` and the macOS `Views/Guide/`; `GuideChecklist` has the same rules as the
+macOS one, minus the "move the app" step.
 
 The app is single-instance per data folder: a second launch brings the first window forward.
 Log: `%LOCALAPPDATA%\JobTracker\logs\jobtracker.log`.
@@ -88,7 +92,7 @@ in `JobTrackerCore`.
 - Event handlers are named `Element_Event` (the checker relies on it).
 - Spacing, radii, text styles and tone colours come from `Styles/Tokens.xaml`; no literal colours. Use WinUI
   theme brushes so light, dark and high contrast work.
-- Shared controls: `StatusBadge`, `EmptyState`, `LoadingOverlay` (`Controls/`); binding helpers in `Fmt`.
+- Shared controls: `StatusBadge`, `EmptyState`, `LoadingOverlay`, `CodeBlock` (`Controls/`); binding helpers in `Fmt`.
 - Forms are `ContentDialog`s shown with `App.Current.Shell.ShowDialogAsync(dialog)` (one dialog at a time).
 - Every interactive element without visible text gets `AutomationProperties.Name` and a tooltip.
 

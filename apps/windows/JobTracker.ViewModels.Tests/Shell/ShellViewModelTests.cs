@@ -14,6 +14,29 @@ public class ShellViewModelTests
         Assert.Null(AppPages.FromKey(null));
         Assert.Equal(1, AppPage.Positions.Info().Number);
         Assert.Equal(8, AppPage.Connect.Info().Number);
+        Assert.Equal(9, AppPage.Guide.Info().Number);
+    }
+
+    [Fact]
+    public void EveryPageIsInOneSidebarGroup()
+    {
+        var shown = Enum.GetValues<AppPageGroup>().SelectMany(AppPages.InGroup).Select(p => p.Page).ToList();
+        Assert.Equal(AppPages.All.Count, shown.Count);
+        Assert.Equal(AppPages.All.Select(p => p.Page).Order(), shown.Order());
+        Assert.Equal([AppPage.Guide, AppPage.Connect], AppPages.InGroup(AppPageGroup.Setup).Select(p => p.Page));
+    }
+
+    [Fact]
+    public void AnEmptyDataFolderOpensOnTheGuide()
+    {
+        var empty = new CoreStats();
+        var used = new CoreStats { Companies = 1 };
+        Assert.Equal(AppPage.Guide, AppPages.Initial(null, "companies", empty));
+        Assert.Equal(AppPage.Apply, AppPages.Initial("apply", "companies", empty));
+        Assert.Equal(AppPage.Companies, AppPages.Initial(null, "companies", used));
+        Assert.Equal(AppPage.Positions, AppPages.Initial(null, "", used));
+        // The core did not open: nothing is known about the data folder.
+        Assert.Equal(AppPage.Positions, AppPages.Initial(null, null, null));
     }
 
     [Fact]

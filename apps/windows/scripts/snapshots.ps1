@@ -27,6 +27,7 @@ $failed = @()
 
 # One image per entry: a page, optionally a sub-state of it (--detail, see each page's code-behind) or the
 # editor of a document. The document ids are the demo dataset's (document 10: a tailored CV with four revisions).
+# Empty = an empty data folder instead of the demo data, and no page asked for: the app opens on the guide.
 # Screen = also capture the real screen while the app is open (what a window render cannot show: WebView2 content).
 $shots = @(
     @{ Name = 'positions'; Section = 'positions' }
@@ -47,6 +48,11 @@ $shots = @(
     @{ Name = 'profile-answers'; Section = 'profile'; Detail = 'saved-answers-edit' }
     @{ Name = 'connect'; Section = 'connect' }
     @{ Name = 'connect-manual'; Section = 'connect'; Detail = 'manual' }
+    @{ Name = 'guide'; Section = 'guide' }
+    @{ Name = 'guide-commands'; Section = 'guide'; Detail = 'commands' }
+    @{ Name = 'guide-first-run'; Section = 'guide'; Detail = 'first-run' }
+    @{ Name = 'guide-reference'; Section = 'guide'; Detail = 'reference' }
+    @{ Name = 'guide-fresh'; Empty = $true }
     @{ Name = 'settings'; Section = 'settings' }
     @{ Name = 'editor'; Section = 'positions'; Document = 10; Screen = $true; Delay = 12 }
     @{ Name = 'editor-revisions'; Section = 'positions'; Document = 10; Detail = 'revisions'; Screen = $true; Delay = 12 }
@@ -69,8 +75,13 @@ foreach ($shot in $shots) {
     $png = Join-Path $OutDir "$name.png"
     Remove-Item $png -ErrorAction SilentlyContinue
     $wait = if ($shot.Delay) { $shot.Delay } else { $Delay }
-    $arguments = @('--data-dir', "`"$DataDir`"", '--section', $shot.Section, '--snapshot', "`"$png`"",
-        '--snapshot-delay', $wait, '--no-server')
+    $folder = $DataDir
+    if ($shot.Empty) {
+        $folder = Join-Path ([System.IO.Path]::GetTempPath()) "jobtracker-empty-$([guid]::NewGuid().ToString('N'))"
+        New-Item -ItemType Directory $folder | Out-Null
+    }
+    $arguments = @('--data-dir', "`"$folder`"", '--snapshot', "`"$png`"", '--snapshot-delay', $wait, '--no-server')
+    if ($shot.Section) { $arguments += @('--section', $shot.Section) }
     if ($shot.Detail) { $arguments += @('--detail', $shot.Detail) }
     if ($shot.Document) { $arguments += @('--document', $shot.Document) }
     if (-not $shot.Screen) { $arguments += '--quit' }

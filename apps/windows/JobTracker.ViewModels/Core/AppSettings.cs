@@ -17,6 +17,9 @@ public sealed class AppSettings
     /// <summary>Last selected page (a <see cref="AppPage"/> key), restored at launch.</summary>
     public string LastPage { get; set; } = "";
 
+    /// <summary>The user ticked "my agent is connected" in the guide: the app cannot see an agent until it writes something.</summary>
+    public bool GuideAgentConfirmed { get; set; }
+
     public int WindowWidth { get; set; }
     public int WindowHeight { get; set; }
 

@@ -34,7 +34,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public ICoreClient Core => _core;
 
-    /// <summary>Sidebar entries in display order.</summary>
+    /// <summary>One entry per page, in <see cref="AppPage"/> order.</summary>
     public ObservableCollection<NavigationEntry> Entries { get; }
 
     public bool IsReady => _core.IsReady;
