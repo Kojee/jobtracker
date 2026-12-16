@@ -20,7 +20,11 @@ const SKILLS_MAX_DESC: usize = 12000;
 
 /// `export_profile` takes no arguments.
 #[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
-pub struct ExportProfileInput {}
+pub struct ExportProfileInput {
+    /// Also return `application_fields` (the contact details the extension types into forms).
+    #[serde(default)]
+    pub include_application_fields: bool,
+}
 
 pub fn tools() -> Vec<Tool> {
     vec![
@@ -31,7 +35,8 @@ pub fn tools() -> Vec<Tool> {
              position, `position_ids` picks specific ones; `limit` default 40, `max_desc` default 6000 chars. \
              `cv_text` is only filled when the structured profile is empty.",
             export_matches,
-        ),
+        )
+        .read_only(),
         tool(
             "apply_matches",
             "Store scores: `matches` = [{id, score (0-100), rationale}]. Stamps each with the current profile \
@@ -45,7 +50,8 @@ pub fn tools() -> Vec<Tool> {
              `position_ids` picks specific ones, `min_score` filters by match score; `limit` default 40, \
              `max_desc` default 12000 chars.",
             export_skills,
-        ),
+        )
+        .read_only(),
         tool(
             "apply_skills",
             "Store extracted skills: `skills` = [{name, category, aliases, level}] adds or updates vocabulary \
@@ -58,13 +64,16 @@ pub fn tools() -> Vec<Tool> {
             "The Skills page numbers: every skill asked for by at least one open position (closed ones too with \
              `include_closed`), with `positions`, `required` and `good_fit` counts and the user's level.",
             list_skills,
-        ),
+        )
+        .read_only(),
         tool(
             "export_profile",
             "The raw CV text and current structured profile, preferences, projects and scan filters, plus \
-             `has_cv` and `cv_chars`, for extracting a structured profile.",
+             `has_cv` and `cv_chars`, for extracting a structured profile. `include_application_fields: true` \
+             also returns the contact details used to fill application forms.",
             export_profile,
-        ),
+        )
+        .read_only(),
         tool(
             "apply_profile",
             "Store the structured profile: `profile` (a JSON object) replaces the current one and bumps the \
@@ -189,7 +198,7 @@ fn list_skills(core: &Core, input: ListSkillsInput) -> Result<ListSkillsOutput> 
     })
 }
 
-fn export_profile(core: &Core, _input: ExportProfileInput) -> Result<ExportProfileOutput> {
+fn export_profile(core: &Core, input: ExportProfileInput) -> Result<ExportProfileOutput> {
     let p = model::profile::get(&core.db)?;
     Ok(ExportProfileOutput {
         has_cv: !p.cv_text.is_empty(),
@@ -202,6 +211,9 @@ fn export_profile(core: &Core, _input: ExportProfileInput) -> Result<ExportProfi
         projects: p.projects,
         filter_locations: p.filter_locations,
         filter_keywords: p.filter_keywords,
+        filter_exclude_keywords: p.filter_exclude_keywords,
+        filter_exclude_locations: p.filter_exclude_locations,
+        application_fields: input.include_application_fields.then_some(p.application_fields),
     })
 }
 

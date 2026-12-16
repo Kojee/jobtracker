@@ -103,3 +103,14 @@ The skills use these tools (inputs and outputs are defined in `core/crates/types
 - match, skills, profile: `export_matches`, `apply_matches`, `export_skills`, `apply_skills`, `list_skills`,
   `export_profile`, `apply_profile`
 - documents: `find_positions`, `export_tailor`, `apply_tailor`, `compile_latex`, `export_prep`, `apply_prep`
+
+Beyond the skills, these let an agent do anything the app does (ask it in plain words: "mark the Acme role as
+applied", "delete Globex", "what did you change today?"):
+
+- records: `list_companies`, `list_positions`, `get_position`, `create_position`, `update_positions`,
+  `add_comment`, `update_comment`, `list_answers`, `save_answer`, `update_profile`
+- deleting and undoing: `delete_item`, `list_changes`, `undo_change`
+
+Every write returns a `change_id`; `undo_change` reverts it, all or nothing. Deleted positions stay out of later
+scans; adding the same posting again restores it. Read-only tools are marked `readOnlyHint` and `delete_item` and
+`undo_change` `destructiveHint`, so clients that ask before risky calls can tell them apart.

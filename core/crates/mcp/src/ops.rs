@@ -4,12 +4,15 @@
 //! Each write is one transaction. What it changed is logged for undo (`model::changes`) when an agent made it, and
 //! for deletes made in the app; other app and extension edits are not logged. A logged write returns its change id.
 
+use chrono::Local;
 pub use model::changes::Actor;
 use model::changes::{self, ChangeSet};
 use model::companies::{self, CompanyPatch, NewCompany};
-use model::positions::{self, PositionPatch};
-use types::domain::{Company, Id};
-use types::Result;
+use model::positions::{self, NewPosition, PositionFilter, PositionPatch};
+use model::profile::ProfilePatch;
+use types::domain::{Answer, Comment, Company, Id, Position, PositionStatus, Profile};
+use types::urls::normalize_url;
+use types::{Error, Result};
 
 use crate::Core;
 
@@ -55,9 +58,19 @@ pub fn create_company(core: &Core, actor: Actor, new: NewCompany) -> Result<Logg
     })
 }
 
-pub fn update_company(core: &Core, actor: Actor, id: Id, patch: CompanyPatch) -> Result<Logged<Company>> {
+/// Change a company's fields; `checked_today` records that the user checked its site by hand today.
+pub fn update_company(
+    core: &Core,
+    actor: Actor,
+    id: Id,
+    patch: CompanyPatch,
+    checked_today: bool,
+) -> Result<Logged<Company>> {
     write(core, actor, "update_company", false, || {
-        let company = companies::update(&core.db, id, &patch)?;
+        let mut company = companies::update(&core.db, id, &patch)?;
+        if checked_today {
+            company = companies::mark_checked_manually(&core.db, id)?;
+        }
         let fields = names(&[
             ("name", patch.name.is_some()),
             ("careers_url", patch.careers_url.is_some()),
@@ -65,6 +78,7 @@ pub fn update_company(core: &Core, actor: Actor, id: Id, patch: CompanyPatch) ->
             ("scrape_status", patch.scrape_status.is_some()),
             ("scrape_note", patch.scrape_note.is_some()),
             ("notes", patch.notes.is_some()),
+            ("checked today", checked_today),
         ]);
         let summary = format!("Edited company {}: {fields}", company.name);
         Ok((company, summary))
@@ -101,12 +115,24 @@ fn position_label(core: &Core, id: Id) -> Result<String> {
 /// Change a position. When its status becomes `applied`, its CV and cover letter are frozen as sent revisions
 /// (undoing the change removes them again).
 pub fn update_position(core: &Core, actor: Actor, id: Id, patch: PositionPatch) -> Result<Logged<()>> {
+    update_positions(core, actor, &[id], &patch)
+}
+
+/// `update_position` for several positions at once: one change, all or nothing.
+pub fn update_positions(core: &Core, actor: Actor, ids: &[Id], patch: &PositionPatch) -> Result<Logged<()>> {
+    let mut ids = ids.to_vec();
+    ids.dedup();
+    if ids.is_empty() {
+        return Err(Error::Invalid("no position ids given".into()));
+    }
     write(core, actor, "update_positions", false, || {
-        let update = positions::update(&core.db, id, &patch)?;
-        if update.became_applied {
-            let documents = core.documents();
-            for doc in model::documents::for_position(&core.db, id)? {
-                documents.snapshot_sent(doc.id, "sent with application")?;
+        for &id in &ids {
+            let update = positions::update(&core.db, id, patch)?;
+            if update.became_applied {
+                let documents = core.documents();
+                for doc in model::documents::for_position(&core.db, id)? {
+                    documents.snapshot_sent(doc.id, "sent with application")?;
+                }
             }
         }
         let fields = names(&[
@@ -133,8 +159,71 @@ pub fn update_position(core: &Core, actor: Actor, id: Id, patch: PositionPatch) 
             .status
             .map(|s| format!(" (status {})", s.as_str()))
             .unwrap_or_default();
-        let summary = format!("Edited {}: {fields}{status}", position_label(core, id)?);
-        Ok(((), summary))
+        let target = match ids.as_slice() {
+            [one] => position_label(core, *one)?,
+            many => format!("{} positions", many.len()),
+        };
+        Ok(((), format!("Edited {target}: {fields}{status}")))
+    })
+}
+
+/// The company of a new position.
+pub enum CompanyRef {
+    Id(Id),
+    /// Created when missing (case-insensitive match).
+    Name(String),
+}
+
+/// The live position of `company_id` whose URL is `url` (normalised).
+fn position_by_url(core: &Core, company_id: Id, url: &str) -> Result<Option<Position>> {
+    let filter = PositionFilter {
+        company_id: Some(company_id),
+        ..Default::default()
+    };
+    let norm = normalize_url(url);
+    Ok(positions::list(&core.db, &filter)?
+        .into_iter()
+        .map(|item| item.position)
+        .find(|p| !p.url.is_empty() && normalize_url(&p.url) == norm))
+}
+
+/// Add a position by hand. When the company already has one with this URL, that one is returned unchanged
+/// (`false`); one deleted earlier is restored. A status of applied, interviewed or rejected stamps its date with
+/// today unless given. Returns (position, created).
+pub fn create_position(
+    core: &Core,
+    actor: Actor,
+    company: CompanyRef,
+    mut new: NewPosition,
+) -> Result<Logged<(Position, bool)>> {
+    write(core, actor, "create_position", false, || {
+        let company = match company {
+            CompanyRef::Id(id) => companies::get(&core.db, id)?,
+            CompanyRef::Name(name) => {
+                let new = NewCompany {
+                    name,
+                    ..Default::default()
+                };
+                companies::get_or_create(&core.db, &new)?.0
+            }
+        };
+        new.company_id = company.id;
+        if !new.url.trim().is_empty() {
+            if let Some(p) = position_by_url(core, company.id, &new.url)? {
+                let summary = format!("Found position {} at {}", p.title, company.name);
+                return Ok(((p, false), summary));
+            }
+        }
+        let today = Local::now().date_naive();
+        match new.status {
+            Some(PositionStatus::Applied) => new.applied_at = new.applied_at.or(Some(today)),
+            Some(PositionStatus::Interviewed) => new.interviewed_at = new.interviewed_at.or(Some(today)),
+            Some(PositionStatus::Rejected) => new.rejected_at = new.rejected_at.or(Some(today)),
+            _ => {}
+        }
+        let p = positions::create(&core.db, &new)?;
+        let summary = format!("Added position {} at {}", p.title, company.name);
+        Ok(((p, true), summary))
     })
 }
 
@@ -156,7 +245,60 @@ pub fn delete_comment(core: &Core, actor: Actor, id: Id) -> Result<Logged<()>> {
     })
 }
 
+pub fn add_comment(core: &Core, actor: Actor, position_id: Id, text: &str) -> Result<Logged<Comment>> {
+    write(core, actor, "add_comment", false, || {
+        let label = position_label(core, position_id)?;
+        let comment = model::comments::create(&core.db, position_id, text)?;
+        Ok((comment, format!("Commented on {label}")))
+    })
+}
+
+pub fn update_comment(core: &Core, actor: Actor, id: Id, text: &str) -> Result<Logged<Comment>> {
+    if text.trim().is_empty() {
+        return Err(Error::Invalid(
+            "comment text is required; delete the comment instead".into(),
+        ));
+    }
+    write(core, actor, "update_comment", false, || {
+        let comment = model::comments::get(&core.db, id)?;
+        let label = position_label(core, comment.position_id)?;
+        let comment = model::comments::update(&core.db, id, text)?;
+        Ok((comment, format!("Edited a comment on {label}")))
+    })
+}
+
 // --------------------------------------------------------------------------------- profile and answers
+
+/// Add a saved answer (`id` None) or change one.
+pub fn save_answer(core: &Core, actor: Actor, id: Option<Id>, question: &str, answer: &str) -> Result<Logged<Answer>> {
+    if question.trim().is_empty() {
+        return Err(Error::Invalid("question is required".into()));
+    }
+    write(core, actor, "save_answer", false, || {
+        let saved = match id {
+            None => model::answers::create(&core.db, question, answer)?,
+            Some(id) => model::answers::update(&core.db, id, Some(question), Some(answer))?,
+        };
+        Ok((saved, format!("Saved the answer to {question:?}")))
+    })
+}
+
+pub fn update_profile(core: &Core, actor: Actor, patch: ProfilePatch) -> Result<Logged<Profile>> {
+    write(core, actor, "update_profile", false, || {
+        let fields = names(&[
+            ("structured profile", patch.data.is_some()),
+            ("preferences", patch.preferences.is_some()),
+            ("projects", patch.projects.is_some()),
+            ("filter_locations", patch.filter_locations.is_some()),
+            ("filter_keywords", patch.filter_keywords.is_some()),
+            ("filter_exclude_keywords", patch.filter_exclude_keywords.is_some()),
+            ("filter_exclude_locations", patch.filter_exclude_locations.is_some()),
+            ("application_fields", patch.application_fields.is_some()),
+        ]);
+        let profile = model::profile::update(&core.db, &patch)?;
+        Ok((profile, format!("Edited the profile: {fields}")))
+    })
+}
 
 pub fn delete_answer(core: &Core, actor: Actor, id: Id) -> Result<Logged<()>> {
     write(core, actor, "delete_item", true, || {

@@ -16,8 +16,10 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 const INSTRUCTIONS: &str = "Job application tracker. Tools read and write the local tracker database \
-    (companies, positions, captures, profile, CVs). The prompts (scan, match, skills, profile, tailor, prep) \
-    describe the daily workflows step by step.";
+    (companies, positions, comments, saved answers, captures, profile, CVs): anything the app can do. The prompts \
+    (scan, match, skills, profile, tailor, prep) describe the daily workflows step by step. Every write returns a \
+    change_id: undo_change reverts it, list_changes shows recent ones. Deleted positions stay out of scans; for a \
+    posting the user does not want, prefer status not_interested over deleting it.";
 
 /// The MCP handler. Holds the tool and prompt lists so tests can inject their own.
 #[derive(Clone)]
@@ -50,7 +52,19 @@ impl McpHandler {
                 m
             }
         };
-        rmcp::model::Tool::new(t.name, t.description, schema)
+        let tool = rmcp::model::Tool::new(t.name, t.description, schema);
+        let mut hints = rmcp::model::ToolAnnotations::new();
+        if t.hints.read_only {
+            hints = hints.read_only(true);
+        }
+        if let Some(d) = t.hints.destructive {
+            hints = hints.destructive(d);
+        }
+        if hints == rmcp::model::ToolAnnotations::new() {
+            tool
+        } else {
+            tool.annotate(hints)
+        }
     }
 
     fn rmcp_prompt(p: &mcp::Prompt) -> rmcp::model::Prompt {

@@ -30,14 +30,16 @@ pub fn tools() -> Vec<Tool> {
             "Find positions by words in company name or title (every word must match, case-insensitive), best \
              match score first. Use it to resolve \"tailor my CV for <company/role>\" to a position id.",
             find_positions,
-        ),
+        )
+        .read_only(),
         tool(
             "export_tailor",
             "Everything needed to tailor the CV for one position: context (posting, match rationale, comments, \
              profile, preferences, projects, tailored CV info), base_tex (the profile's base CV) and current_tex \
              (the position's tailored CV so far, or the base).",
             export_tailor,
-        ),
+        )
+        .read_only(),
         tool(
             "apply_tailor",
             "Save a tailored CV (full LaTeX source) as a new revision of the position's CV, creating it from the \
@@ -49,14 +51,16 @@ pub fn tools() -> Vec<Tool> {
             "Compile a LaTeX source with Tectonic without saving anything, to check a draft before apply_tailor. \
              Returns ok, parsed errors, page count and the tail of the log.",
             compile_latex,
-        ),
+        )
+        .read_only(),
         tool(
             "export_prep",
             "Select the next batch of positions to prepare applications for (top by priority, score >= min_score, \
              not prepared yet; or explicit position_ids), with the saved answers and up to 3 earlier cover letters \
              as style examples. No side effects.",
             export_prep,
-        ),
+        )
+        .read_only(),
         tool(
             "apply_prep",
             "Save what was prepared for one position (tailored CV source, plain-text cover letter, \

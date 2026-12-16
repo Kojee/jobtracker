@@ -427,6 +427,9 @@ fn outputs_have_the_python_keys() {
             "projects",
             "filter_locations",
             "filter_keywords",
+            // Added for agents (docs/mcp-full-control.md).
+            "filter_exclude_keywords",
+            "filter_exclude_locations",
             "has_cv",
             "cv_chars"
         ])

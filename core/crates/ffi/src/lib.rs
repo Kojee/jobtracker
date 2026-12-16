@@ -501,7 +501,8 @@ impl Core {
         Ok(())
     }
     pub fn mark_company_checked(&self, id: i64) -> Result<CompanyRow, CoreError> {
-        model::companies::mark_checked_manually(self.db(), id)?;
+        let patch = model::companies::CompanyPatch::default();
+        mcp::ops::update_company(&self.inner, Actor::App, id, patch, true)?;
         self.company(id)
     }
 
@@ -530,18 +531,15 @@ impl Core {
         url: String,
         location: String,
     ) -> Result<PositionDetail, CoreError> {
-        model::companies::get(self.db(), company_id)?;
-        let p = model::positions::create(
-            self.db(),
-            &model::positions::NewPosition {
-                company_id,
-                title,
-                url,
-                location,
-                source: Some(Source::Manual),
-                ..Default::default()
-            },
-        )?;
+        let new = model::positions::NewPosition {
+            title,
+            url,
+            location,
+            source: Some(Source::Manual),
+            ..Default::default()
+        };
+        let company = mcp::ops::CompanyRef::Id(company_id);
+        let ((p, _), _) = mcp::ops::create_position(&self.inner, Actor::App, company, new)?;
         self.position_detail(p.id)
     }
     /// Setting status to `applied` snapshots the position's documents as sent revisions.
@@ -579,12 +577,8 @@ impl Core {
         Ok(())
     }
     pub fn add_comment(&self, position_id: i64, text: String) -> Result<CommentRow, CoreError> {
-        model::positions::get(self.db(), position_id)?;
-        Ok(convert::comment_row(model::comments::create(
-            self.db(),
-            position_id,
-            &text,
-        )?))
+        let (comment, _) = mcp::ops::add_comment(&self.inner, Actor::App, position_id, &text)?;
+        Ok(convert::comment_row(comment))
     }
     pub fn delete_comment(&self, id: i64) -> Result<(), CoreError> {
         mcp::ops::delete_comment(&self.inner, Actor::App, id)?;
@@ -627,7 +621,7 @@ impl Core {
             filter_exclude_locations: patch.filter_exclude_locations,
             application_fields,
         };
-        convert::profile_row(model::profile::update(self.db(), &m)?)
+        convert::profile_row(mcp::ops::update_profile(&self.inner, Actor::App, m)?.0)
     }
     /// Store an uploaded CV (.tex/.pdf/.txt/.docx), extract its text, and for .tex create the base CV document.
     pub fn upload_cv(&self, path: String) -> Result<ProfileRow, CoreError> {
@@ -663,10 +657,7 @@ impl Core {
             .collect())
     }
     pub fn save_answer(&self, id: Option<i64>, question: String, answer: String) -> Result<AnswerRow, CoreError> {
-        let a = match id {
-            None => model::answers::create(self.db(), &question, &answer)?,
-            Some(id) => model::answers::update(self.db(), id, Some(&question), Some(&answer))?,
-        };
+        let (a, _) = mcp::ops::save_answer(&self.inner, Actor::App, id, &question, &answer)?;
         Ok(convert::answer_row(a))
     }
     pub fn delete_answer(&self, id: i64) -> Result<(), CoreError> {

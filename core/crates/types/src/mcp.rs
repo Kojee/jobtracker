@@ -151,6 +151,9 @@ pub struct UpdateCompanyInput {
     pub scrape_note: Option<String>,
     #[serde(default)]
     pub notes: Option<String>,
+    /// The user checked this (unscrapable) company's site by hand today.
+    #[serde(default)]
+    pub checked_today: bool,
 }
 
 /// Add a company to follow. A company whose name matches case-insensitively is returned unchanged instead.
@@ -510,6 +513,11 @@ pub struct ExportProfileOutput {
     pub projects: String,
     pub filter_locations: Vec<String>,
     pub filter_keywords: Vec<String>,
+    pub filter_exclude_keywords: Vec<String>,
+    pub filter_exclude_locations: Vec<String>,
+    /// Only with `include_application_fields`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_fields: Option<Value>,
     pub has_cv: bool,
     pub cv_chars: usize,
 }
@@ -727,6 +735,374 @@ pub struct ApplyPrepOutput {
     pub cover_letter: Option<DocumentResult>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answers: Option<usize>,
+}
+
+// --------------------------------------------------------------------------------------- records
+// Reading and editing everything the app shows: companies, positions, comments, saved answers, the profile, and the
+// change log that undoes what agents changed (docs/mcp-full-control.md).
+
+/// Statuses a position can have, for error messages and descriptions.
+pub const POSITION_STATUSES: &str = "new, looking, applied, interviewed, offer, rejected, not_interested";
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ListCompaniesInput {
+    /// Words matched against the name (every word must match, case-insensitive).
+    #[serde(default)]
+    pub search: Option<String>,
+    /// untested, ok, unscrapable or paused.
+    #[serde(default)]
+    pub scrape_status: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompanyListItem {
+    #[serde(flatten)]
+    pub company: Company,
+    pub open_positions: u32,
+    pub new_positions: u32,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ListPositionsInput {
+    /// One of new, looking, applied, interviewed, offer, rejected, not_interested.
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub company_id: Option<Id>,
+    /// Only postings still online.
+    #[serde(default)]
+    pub open_only: bool,
+    /// Only positions prepared by /prep.
+    #[serde(default)]
+    pub prepared_only: bool,
+    /// Hide positions applied to (applied, interviewed, offer, rejected, or with an application date). Ignored with
+    /// `status`.
+    #[serde(default)]
+    pub hide_applied: bool,
+    /// Ignored with `status`.
+    #[serde(default)]
+    pub hide_not_interested: bool,
+    #[serde(default)]
+    pub min_score: Option<i32>,
+    /// Only positions without a match score.
+    #[serde(default)]
+    pub unscored: bool,
+    /// Positions asking for this skill (ids from list_skills).
+    #[serde(default)]
+    pub skill_id: Option<Id>,
+    /// Words matched against title, company and location.
+    #[serde(default)]
+    pub search: Option<String>,
+    /// priority (default), score, first_seen, company or title.
+    #[serde(default)]
+    pub sort: Option<String>,
+    /// Default 50, at most 500.
+    #[serde(default)]
+    pub limit: Option<usize>,
+    #[serde(default)]
+    pub offset: Option<usize>,
+}
+
+/// A position as lists show it: no description, notes or comments (get_position has them).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PositionListItem {
+    pub id: Id,
+    pub company_id: Id,
+    pub company: String,
+    pub title: String,
+    pub location: String,
+    pub url: String,
+    pub salary: String,
+    pub status: String,
+    pub is_open: bool,
+    pub score: Option<i32>,
+    /// Scored against an older profile version.
+    pub score_stale: bool,
+    /// Score plus freshness: the default order.
+    pub priority: i32,
+    pub source: String,
+    pub first_seen_at: DateTime<Utc>,
+    pub posted_at: Option<DateTime<Utc>>,
+    pub applied_at: Option<chrono::NaiveDate>,
+    pub prepared_at: Option<DateTime<Utc>>,
+    pub next_action: String,
+    pub comment_count: u32,
+    pub has_tailored_cv: bool,
+    pub has_cover_letter: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ListPositionsOutput {
+    /// Positions matching the filters, all pages.
+    pub total: usize,
+    pub offset: usize,
+    pub positions: Vec<PositionListItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct GetPositionInput {
+    pub position_id: Id,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PositionSkillInfo {
+    pub skill_id: Id,
+    pub name: String,
+    /// The user's level: unknown, learning or known.
+    pub level: String,
+    pub required: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PositionDocumentInfo {
+    pub id: Id,
+    /// cv or cover_letter.
+    pub kind: String,
+    /// Compile status: never, ok or error.
+    pub status: String,
+    pub page_count: Option<i32>,
+    pub updated_at: DateTime<Utc>,
+    /// A revision went out with the application.
+    pub sent: bool,
+}
+
+/// Everything the app's position drawer shows.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PositionDetail {
+    #[serde(flatten)]
+    pub position: crate::domain::Position,
+    pub company: String,
+    pub priority: i32,
+    pub score_stale: bool,
+    /// Newest first.
+    pub comments: Vec<crate::domain::Comment>,
+    pub skills: Vec<PositionSkillInfo>,
+    pub documents: Vec<PositionDocumentInfo>,
+}
+
+/// Fields of a position to change. Omitted fields are left alone; an empty string clears a text field or a date.
+/// Moving to applied, interviewed or rejected stamps that date with today unless given or already set; moving to
+/// applied also freezes the CV and cover letter as sent.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct PositionFields {
+    /// new, looking, applied, interviewed, offer, rejected or not_interested.
+    #[serde(default)]
+    pub status: Option<String>,
+    /// YYYY-MM-DD.
+    #[serde(default)]
+    pub applied_at: Option<String>,
+    #[serde(default)]
+    pub interviewed_at: Option<String>,
+    #[serde(default)]
+    pub rejected_at: Option<String>,
+    #[serde(default)]
+    pub next_action: Option<String>,
+    #[serde(default)]
+    pub contact: Option<String>,
+    #[serde(default)]
+    pub notes: Option<String>,
+    /// False: the posting is no longer online.
+    #[serde(default)]
+    pub is_open: Option<bool>,
+    #[serde(default)]
+    pub location: Option<String>,
+    #[serde(default)]
+    pub salary: Option<String>,
+    /// Only when updating a single position.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Only when updating a single position.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// Only when updating a single position.
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct UpdatePositionsInput {
+    pub position_ids: Vec<Id>,
+    pub fields: PositionFields,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdatePositionsOutput {
+    pub updated: usize,
+    pub positions: Vec<PositionListItem>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<Id>,
+}
+
+/// Add a position by hand. A position of the company with the same URL is returned instead (`created: false`); one
+/// deleted earlier is restored.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct CreatePositionInput {
+    /// The company, by id...
+    #[serde(default)]
+    pub company_id: Option<Id>,
+    /// ...or by name (created if missing, matched case-insensitively).
+    #[serde(default)]
+    pub company: Option<String>,
+    pub title: String,
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub location: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub salary: String,
+    /// Default new. applied, interviewed and rejected stamp their date with today unless given.
+    #[serde(default)]
+    pub status: Option<String>,
+    /// YYYY-MM-DD.
+    #[serde(default)]
+    pub applied_at: Option<String>,
+    #[serde(default)]
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreatePositionOutput {
+    pub created: bool,
+    pub position: PositionDetail,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<Id>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct AddCommentInput {
+    pub position_id: Id,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct UpdateCommentInput {
+    pub comment_id: Id,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CommentOutput {
+    #[serde(flatten)]
+    pub comment: crate::domain::Comment,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<Id>,
+}
+
+/// Save an answer to an application-form question. Without `answer_id` a new one is added.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct SaveAnswerInput {
+    #[serde(default)]
+    pub answer_id: Option<Id>,
+    pub question: String,
+    pub answer: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AnswerOutput {
+    #[serde(flatten)]
+    pub answer: crate::domain::Answer,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<Id>,
+}
+
+/// Change the profile settings. Lists replace the stored ones; `application_fields` is merged key by key (an empty
+/// string removes a key). The structured profile is apply_profile's.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct UpdateProfileInput {
+    /// Free text: locations, seniority, salary floor, kinds of company...
+    #[serde(default)]
+    pub preferences: Option<String>,
+    /// Markdown list of projects beyond the CV.
+    #[serde(default)]
+    pub projects: Option<String>,
+    /// Scan filters: a position is kept when its location contains one of these (empty: any).
+    #[serde(default)]
+    pub filter_locations: Option<Vec<String>>,
+    /// ...and its title contains one of these (empty: any)...
+    #[serde(default)]
+    pub filter_keywords: Option<Vec<String>>,
+    /// ...and none of these...
+    #[serde(default)]
+    pub filter_exclude_keywords: Option<Vec<String>>,
+    /// ...and its location none of these.
+    #[serde(default)]
+    pub filter_exclude_locations: Option<Vec<String>>,
+    /// Contact details the browser extension types into application forms (first_name, email, linkedin, ...).
+    #[serde(default)]
+    pub application_fields: Option<serde_json::Map<String, Value>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfileSettingsOutput {
+    pub version: i32,
+    pub preferences: String,
+    pub projects: String,
+    pub filter_locations: Vec<String>,
+    pub filter_keywords: Vec<String>,
+    pub filter_exclude_keywords: Vec<String>,
+    pub filter_exclude_locations: Vec<String>,
+    pub application_fields: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<Id>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct DeleteItemInput {
+    /// company, position, comment or answer.
+    pub kind: String,
+    pub id: Id,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeleteItemOutput {
+    /// What was deleted, in words.
+    pub deleted: String,
+    /// For a company: positions hidden with it, and how many of those had an application.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub positions_hidden: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applications_hidden: Option<usize>,
+    /// Pass to undo_change to bring it back.
+    pub change_id: Option<Id>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ListChangesInput {
+    /// Default 20.
+    #[serde(default)]
+    pub limit: Option<usize>,
+    /// agent or app.
+    #[serde(default)]
+    pub actor: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChangeInfo {
+    pub id: Id,
+    pub at: DateTime<Utc>,
+    pub actor: String,
+    pub tool: String,
+    pub summary: String,
+    /// Rows written.
+    pub rows: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undoes: Option<Id>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undone_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct UndoChangeInput {
+    pub change_id: Id,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UndoChangeOutput {
+    pub undone: ChangeInfo,
+    /// The undo itself: undo it to redo the change.
+    pub change_id: Option<Id>,
 }
 
 #[cfg(test)]

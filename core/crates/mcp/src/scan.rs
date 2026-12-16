@@ -61,7 +61,8 @@ pub fn tools() -> Vec<Tool> {
             "Read the text rendering of a scan snapshot (`snapshot_id`), links written as [anchor](url). Returns up \
              to `limit` lines (default 2000) from line `offset`; `truncated` says whether more follow.",
             get_snapshot_text,
-        ),
+        )
+        .read_only(),
         tool(
             "apply_scan",
             "Record what a needs_review snapshot contains: give exactly one of `jobs` ([{title, url, location, \
@@ -80,7 +81,8 @@ pub fn tools() -> Vec<Tool> {
         tool(
             "update_company",
             "Change a company's fields by `company_id`: `careers_url` (resets scrape_status to untested), `name`, \
-             `website`, `scrape_status` (untested/ok/unscrapable/paused), `scrape_note`, `notes`. Returns the company.",
+             `website`, `scrape_status` (untested/ok/unscrapable/paused), `scrape_note`, `notes`, and `checked_today: true` \
+             when the user checked its site by hand. Returns the company and its `change_id`.",
             update_company,
         ),
         tool(
@@ -88,13 +90,15 @@ pub fn tools() -> Vec<Tool> {
             "List pending pages captured by the browser extension (id, url, title, created_at). Read each with \
              get_capture_text, then apply_capture or skip_capture.",
             list_captures,
-        ),
+        )
+        .read_only(),
         tool(
             "get_capture_text",
             "Read the text of a browser-extension capture (`capture_id`), with optional line `offset` and `limit` \
              (default 2000 lines); `truncated` says whether more follow.",
             get_capture_text,
-        ),
+        )
+        .read_only(),
         tool(
             "apply_capture",
             "Record the positions found in a capture: `capture_id`, `company` name (created if missing, matched \
@@ -119,7 +123,8 @@ pub fn tools() -> Vec<Tool> {
             "Counts of what needs doing: companies untested/unscrapable, open/new/unscored positions, pending \
              captures, snapshots needing review, the Apply queue, whether the profile needs extraction, last scan.",
             status,
-        ),
+        )
+        .read_only(),
     ]
 }
 
@@ -463,7 +468,7 @@ fn update_company(core: &Core, input: UpdateCompanyInput) -> Result<UpdateCompan
         scrape_note: input.scrape_note,
         notes: input.notes,
     };
-    let (company, change_id) = ops::update_company(core, Actor::Agent, input.company_id, patch)?;
+    let (company, change_id) = ops::update_company(core, Actor::Agent, input.company_id, patch, input.checked_today)?;
     Ok(UpdateCompanyOutput { company, change_id })
 }
 
