@@ -19,11 +19,12 @@ use types::mcp::{
     ApplyCaptureInput, ApplyCaptureOutput, ApplyScanInput, ApplyScanOutput, CaptureSummary, CreateCompanyInput,
     CreateCompanyOutput, FetchDetailResult, FetchDetailsInput, GetCaptureTextInput, GetSnapshotTextInput,
     ScanCompaniesInput, ScanCompaniesOutput, ScanCompanyResult, ScanResultStatus, SkipCaptureInput, StatusOutput,
-    TextChunk, UpdateCompanyInput,
+    TextChunk, UpdateCompanyInput, UpdateCompanyOutput,
 };
 use types::scrape::{FetchContext, FetchResult};
 use types::{Error, Result};
 
+use crate::ops::{self, Actor};
 use crate::{tool, Core, Tool};
 
 /// Companies fetched in parallel by `scan_companies`.
@@ -425,22 +426,24 @@ fn create_company(core: &Core, input: CreateCompanyInput) -> Result<CreateCompan
     if input.name.trim().is_empty() {
         return Err(Error::Invalid("create_company: name is required".into()));
     }
-    let (company, created) = companies::get_or_create(
-        &core.db,
-        &NewCompany {
-            name: input.name,
-            careers_url: input.careers_url,
-            website: input.website,
-            notes: input.notes,
-        },
-    )?;
-    Ok(CreateCompanyOutput { created, company })
+    let new = NewCompany {
+        name: input.name,
+        careers_url: input.careers_url,
+        website: input.website,
+        notes: input.notes,
+    };
+    let ((company, created), change_id) = ops::create_company(core, Actor::Agent, new)?;
+    Ok(CreateCompanyOutput {
+        created,
+        company,
+        change_id,
+    })
 }
 
 // --------------------------------------------------------------------------------------- update_company
 
-/// Returns the updated company row (`types::domain::Company`).
-fn update_company(core: &Core, input: UpdateCompanyInput) -> Result<Company> {
+/// Returns the updated company row (`types::domain::Company`) and the change id.
+fn update_company(core: &Core, input: UpdateCompanyInput) -> Result<UpdateCompanyOutput> {
     let scrape_status = input
         .scrape_status
         .as_deref()
@@ -452,18 +455,16 @@ fn update_company(core: &Core, input: UpdateCompanyInput) -> Result<Company> {
             })
         })
         .transpose()?;
-    companies::update(
-        &core.db,
-        input.company_id,
-        &CompanyPatch {
-            name: input.name,
-            careers_url: input.careers_url,
-            website: input.website,
-            scrape_status,
-            scrape_note: input.scrape_note,
-            notes: input.notes,
-        },
-    )
+    let patch = CompanyPatch {
+        name: input.name,
+        careers_url: input.careers_url,
+        website: input.website,
+        scrape_status,
+        scrape_note: input.scrape_note,
+        notes: input.notes,
+    };
+    let (company, change_id) = ops::update_company(core, Actor::Agent, input.company_id, patch)?;
+    Ok(UpdateCompanyOutput { company, change_id })
 }
 
 // ---------------------------------------------------------------------------------------------- captures

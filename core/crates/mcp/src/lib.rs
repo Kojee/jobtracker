@@ -15,6 +15,7 @@ use types::Result;
 
 pub mod docs_tools;
 pub mod match_tools;
+pub mod ops;
 pub mod prompts;
 pub mod scan;
 

@@ -432,5 +432,6 @@ fn outputs_have_the_python_keys() {
         ])
     );
     let ap = e.call("apply_profile", json!({"profile": {"x": 1}}));
-    assert_eq!(keys(&ap), set(&["profile_version", "keys"]));
+    // Plus `change_id`, added for undo (docs/mcp-full-control.md).
+    assert_eq!(keys(&ap), set(&["profile_version", "keys", "change_id"]));
 }

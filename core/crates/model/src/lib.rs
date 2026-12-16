@@ -9,13 +9,16 @@
 //! - Date-times are stored as RFC 3339 UTC text, dates as `YYYY-MM-DD`.
 
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::Arc;
+
+use parking_lot::{ReentrantMutex, ReentrantMutexGuard};
 
 use rusqlite::Connection;
 use types::{Error, Result};
 
 pub mod answers;
 pub mod captures;
+pub mod changes;
 pub mod comments;
 pub mod companies;
 pub mod documents;
@@ -33,11 +36,12 @@ pub use sql::{fmt_date, fmt_dt, parse_date, parse_dt};
 pub const MIGRATIONS: &[(&str, &str)] = &[
     ("0001_initial", include_str!("../migrations/0001_initial.sql")),
     ("0002_soft_delete", include_str!("../migrations/0002_soft_delete.sql")),
+    ("0003_change_log", include_str!("../migrations/0003_change_log.sql")),
 ];
 
 #[derive(Clone)]
 pub struct Db {
-    conn: Arc<Mutex<Connection>>,
+    conn: Arc<ReentrantMutex<Connection>>,
 }
 
 impl Db {
@@ -54,9 +58,10 @@ impl Db {
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")
             .map_err(storage)?;
         let db = Db {
-            conn: Arc::new(Mutex::new(conn)),
+            conn: Arc::new(ReentrantMutex::new(conn)),
         };
         db.migrate()?;
+        changes::install_triggers(&db.conn())?;
         Ok(db)
     }
 
@@ -91,11 +96,17 @@ impl Db {
         f(&conn).map_err(storage)
     }
 
-    /// The locked connection. A panic in another thread while holding the lock does not leave SQLite in a bad
-    /// state (every multi-statement write runs in a transaction), so a poisoned lock is recovered.
-    /// Never call another `Db` method while holding the guard: the mutex is not reentrant.
-    pub(crate) fn conn(&self) -> MutexGuard<'_, Connection> {
-        self.conn.lock().unwrap_or_else(|e| e.into_inner())
+    /// The locked connection. The lock is re-entrant: a thread holding it (inside `atomic` or
+    /// `changes::record`) can call any other `Db` function, so several of them commit as one.
+    pub(crate) fn conn(&self) -> ReentrantMutexGuard<'_, Connection> {
+        self.conn.lock()
+    }
+
+    /// Run `f` as one transaction: everything it writes through this `Db` commits together or not at all. Other
+    /// threads wait until it returns. Nests (savepoints).
+    pub fn atomic<T>(&self, f: impl FnOnce() -> Result<T>) -> Result<T> {
+        let c = self.conn();
+        sql::atomic(&c, |_| f())
     }
 }
 
@@ -105,6 +116,9 @@ pub fn storage(e: rusqlite::Error) -> Error {
         other => Error::Storage(other.to_string()),
     }
 }
+
+#[cfg(test)]
+mod change_log_tests;
 
 #[cfg(test)]
 mod soft_delete_tests;

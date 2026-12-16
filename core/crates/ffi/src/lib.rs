@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use jobtracker_cli::server_settings;
+use mcp::ops::Actor;
 use types::domain::{CaptureStatus, DocumentKind, PositionStatus, ScrapeStatus, SkillLevel, SnapshotStatus, Source};
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -458,16 +459,21 @@ impl Core {
             .map(convert::company_row)
             .collect())
     }
+    /// Fails when a company with this name exists; one deleted earlier is restored.
     pub fn create_company(&self, name: String, careers_url: String, website: String) -> Result<CompanyRow, CoreError> {
-        let c = model::companies::create(
-            self.db(),
-            &model::companies::NewCompany {
-                name,
-                careers_url,
-                website,
-                notes: String::new(),
-            },
-        )?;
+        let new = model::companies::NewCompany {
+            name,
+            careers_url,
+            website,
+            notes: String::new(),
+        };
+        let ((c, created), _) = mcp::ops::create_company(&self.inner, Actor::App, new)?;
+        if !created {
+            return Err(CoreError::Invalid(format!(
+                "a company called {} already exists",
+                c.name
+            )));
+        }
         self.company(c.id)
     }
     pub fn update_company(
@@ -491,7 +497,8 @@ impl Core {
         self.company(id)
     }
     pub fn delete_company(&self, id: i64) -> Result<(), CoreError> {
-        Ok(model::companies::delete(self.db(), id)?)
+        mcp::ops::delete_company(&self.inner, Actor::App, id)?;
+        Ok(())
     }
     pub fn mark_company_checked(&self, id: i64) -> Result<CompanyRow, CoreError> {
         model::companies::mark_checked_manually(self.db(), id)?;
@@ -563,19 +570,13 @@ impl Core {
             description: patch.description,
             ..Default::default()
         };
-        let updated = model::positions::update(self.db(), id, &m)?;
-        if updated.became_applied {
-            // Freeze the CV and cover letter exactly as they were sent (PositionViewSet.perform_update).
-            let documents = self.inner.documents();
-            for doc in model::documents::for_position(self.db(), id)? {
-                documents.snapshot_sent(doc.id, "sent with application")?;
-            }
-        }
+        mcp::ops::update_position(&self.inner, Actor::App, id, m)?;
         self.position_detail(id)
     }
     /// Hides the position; its documents and their files stay, so it can be restored.
     pub fn delete_position(&self, id: i64) -> Result<(), CoreError> {
-        Ok(model::positions::delete(self.db(), id)?)
+        mcp::ops::delete_position(&self.inner, Actor::App, id)?;
+        Ok(())
     }
     pub fn add_comment(&self, position_id: i64, text: String) -> Result<CommentRow, CoreError> {
         model::positions::get(self.db(), position_id)?;
@@ -586,7 +587,8 @@ impl Core {
         )?))
     }
     pub fn delete_comment(&self, id: i64) -> Result<(), CoreError> {
-        Ok(model::comments::delete(self.db(), id)?)
+        mcp::ops::delete_comment(&self.inner, Actor::App, id)?;
+        Ok(())
     }
     /// Prepared positions still new/looking: the Apply queue.
     pub fn apply_queue(&self) -> Result<Vec<PositionRow>, CoreError> {
@@ -668,7 +670,8 @@ impl Core {
         Ok(convert::answer_row(a))
     }
     pub fn delete_answer(&self, id: i64) -> Result<(), CoreError> {
-        Ok(model::answers::delete(self.db(), id)?)
+        mcp::ops::delete_answer(&self.inner, Actor::App, id)?;
+        Ok(())
     }
 
     // -- documents

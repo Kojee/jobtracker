@@ -507,12 +507,11 @@ fn restore_as(c: &Connection, id: Id, new: &NewPosition) -> Result<Position> {
         is_open: Some(new.is_open.unwrap_or(true)),
         ..Default::default()
     };
-    let tx = c.unchecked_transaction().db()?;
-    tx.execute("UPDATE position SET deleted_at = NULL WHERE id = ?1", [id])
-        .db()?;
-    let updated = update_c(&tx, id, &patch, Local::now().date_naive())?;
-    tx.commit().db()?;
-    Ok(updated.position)
+    sql::atomic(c, |tx| {
+        tx.execute("UPDATE position SET deleted_at = NULL WHERE id = ?1", [id])
+            .db()?;
+        Ok(update_c(tx, id, &patch, Local::now().date_naive())?.position)
+    })
 }
 
 /// Fields a user (UI, API) may change. `None` leaves a field alone; for nullable dates `Some(None)` clears it.

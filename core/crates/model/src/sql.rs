@@ -147,6 +147,23 @@ pub fn update_row(c: &Connection, table: &str, id: i64, sets: Vec<(&str, Value)>
     c.execute(&sql, rusqlite::params_from_iter(params)).db()
 }
 
+/// Run `f` inside a savepoint: committed when it returns `Ok` (outside any transaction it is one), rolled back
+/// when it returns `Err`. Unlike `Connection::unchecked_transaction`, it nests.
+pub fn atomic<T>(c: &Connection, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+    c.execute_batch("SAVEPOINT atomic").db()?;
+    match f(c) {
+        Ok(v) => {
+            c.execute_batch("RELEASE atomic").db()?;
+            Ok(v)
+        }
+        Err(e) => {
+            // The rollback cannot fail in a way worth reporting over `e`.
+            let _ = c.execute_batch("ROLLBACK TO atomic; RELEASE atomic");
+            Err(e)
+        }
+    }
+}
+
 /// Escape `%`, `_` and `\` for a `LIKE ... ESCAPE '\'` pattern.
 pub fn like_contains(word: &str) -> String {
     let mut out = String::with_capacity(word.len() + 2);

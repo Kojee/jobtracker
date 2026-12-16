@@ -138,6 +138,7 @@ pub fn apply_extracted(db: &Db, data: Json) -> Result<ApplyProfileOutput> {
     Ok(ApplyProfileOutput {
         profile_version: version,
         keys,
+        change_id: None,
     })
 }
 

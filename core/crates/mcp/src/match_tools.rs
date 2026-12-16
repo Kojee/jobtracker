@@ -206,7 +206,8 @@ fn export_profile(core: &Core, _input: ExportProfileInput) -> Result<ExportProfi
 }
 
 fn apply_profile(core: &Core, input: ApplyProfileInput) -> Result<ApplyProfileOutput> {
-    model::profile::apply_extracted(&core.db, input.profile)
+    let (out, change_id) = crate::ops::apply_profile(core, crate::ops::Actor::Agent, input.profile)?;
+    Ok(ApplyProfileOutput { change_id, ..out })
 }
 
 #[cfg(test)]

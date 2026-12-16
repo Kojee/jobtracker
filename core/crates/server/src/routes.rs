@@ -372,14 +372,7 @@ pub(crate) async fn update_position(
     let core = st.core.clone();
     let item = blocking(move || {
         let patch = parse_patch(body)?;
-        let update = model::positions::update(&core.db, id, &patch)?;
-        if update.became_applied {
-            // Freeze the CV and cover letter exactly as they were sent.
-            let documents = core.documents();
-            for doc in model::documents::for_position(&core.db, id)? {
-                documents.snapshot_sent(doc.id, "sent with application")?;
-            }
-        }
+        mcp::ops::update_position(&core, mcp::ops::Actor::Extension, id, patch)?;
         model::positions::get_item(&core.db, id)
     })
     .await?;
