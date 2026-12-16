@@ -431,7 +431,8 @@ fn every_app_operation_has_an_mcp_tool_or_a_reason() {
             Err("one-time import of the old app's data, from the app or the CLI"),
         ),
     ];
-    let source = include_str!("lib.rs");
+    // A Windows checkout has CRLF line endings.
+    let source = include_str!("lib.rs").replace("\r\n", "\n");
     let start = source.find("#[uniffi::export]\nimpl Core {").expect("exported impl");
     let block = &source[start..];
     let end = block.find("\n}\n").expect("end of impl");
