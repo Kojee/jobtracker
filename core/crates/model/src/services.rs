@@ -30,6 +30,9 @@ use crate::{comments, companies, documents, profile, scans, Db};
 /// with `source`. With `complete`, open scan/extension positions with a URL that were not in `jobs` are closed.
 /// Filtered-out jobs count as missing. `found` counts every job, `kept` = found - filtered (jobs without a title
 /// are skipped but still counted as kept, like the Python).
+///
+/// A job matching a deleted position is skipped when it comes from a scan (`skipped_deleted`), and restores the
+/// position otherwise: a captured page was chosen by the user. A live match always wins over a deleted one.
 pub fn upsert_jobs(
     db: &Db,
     company_id: Id,
@@ -44,21 +47,30 @@ pub fn upsert_jobs(
     let now_s = fmt_dt(now());
     let tx = c.unchecked_transaction().db()?;
 
-    // Existing positions, newest first like Django's default ordering: first match wins.
+    // Existing positions, newest first like Django's default ordering: first match wins. Deleted ones last.
     let existing = {
         let mut stmt = tx
             .prepare(&format!(
-                "SELECT {} FROM position p WHERE p.company_id = ?1 ORDER BY p.first_seen_at DESC, p.id DESC",
+                "SELECT {}, p.deleted_at IS NOT NULL FROM position p /* incl. deleted */ WHERE p.company_id = ?1
+                 ORDER BY p.deleted_at IS NOT NULL, p.first_seen_at DESC, p.id DESC",
                 positions::COLS
             ))
             .db()?;
-        let rows = stmt.query_map([company_id], positions::from_row).db()?;
+        let rows = stmt
+            .query_map([company_id], |r| {
+                Ok((positions::from_row(r)?, r.get::<_, bool>(positions::N_COLS)?))
+            })
+            .db()?;
         rows.collect::<rusqlite::Result<Vec<_>>>().db()?
     };
+    let mut deleted: HashSet<Id> = HashSet::new();
     let mut by_url: HashMap<String, Id> = HashMap::new();
     let mut by_title: HashMap<String, Id> = HashMap::new();
     let mut rows: HashMap<Id, types::domain::Position> = HashMap::new();
-    for p in existing {
+    for (p, is_deleted) in existing {
+        if is_deleted {
+            deleted.insert(p.id);
+        }
         if p.url.is_empty() {
             by_title.entry(p.title.clone()).or_insert(p.id);
         } else {
@@ -68,7 +80,7 @@ pub fn upsert_jobs(
     }
 
     let mut seen: HashSet<String> = HashSet::new();
-    let (mut new, mut updated, mut filtered) = (0u32, 0u32, 0u32);
+    let (mut new, mut updated, mut filtered, mut skipped_deleted) = (0u32, 0u32, 0u32, 0u32);
     for j in jobs {
         let title = j.title.trim();
         let url = j.url.trim();
@@ -86,6 +98,13 @@ pub fn upsert_jobs(
         } else {
             by_url.get(&norm).copied()
         };
+        if let Some(id) = found.filter(|id| deleted.contains(id)) {
+            if source == Source::Scan {
+                skipped_deleted += 1;
+                continue;
+            }
+            deleted.remove(&id);
+        }
         match found.and_then(|id| rows.get_mut(&id)) {
             Some(pos) => {
                 pos.is_open = true;
@@ -107,7 +126,7 @@ pub fn upsert_jobs(
                     pos.description.clone_from(&j.description);
                 }
                 tx.execute(
-                    "UPDATE position SET last_seen_at = ?1, is_open = 1, closed_at = NULL, location = ?2,
+                    "UPDATE position SET last_seen_at = ?1, deleted_at = NULL, is_open = 1, closed_at = NULL, location = ?2,
                         description = ?3, external_id = ?4, salary = ?5, posted_at = ?6, updated_at = ?1
                      WHERE id = ?7",
                     params![
@@ -159,6 +178,7 @@ pub fn upsert_jobs(
     if complete {
         for pos in rows.values() {
             let closable = pos.is_open
+                && !deleted.contains(&pos.id)
                 && matches!(pos.source, Source::Scan | Source::Extension)
                 && !pos.url.is_empty()
                 && !seen.contains(&normalize_url(&pos.url));
@@ -181,6 +201,7 @@ pub fn upsert_jobs(
         new,
         updated,
         closed,
+        skipped_deleted,
     })
 }
 
@@ -197,7 +218,7 @@ pub fn stats(db: &Db) -> Result<StatusOutput> {
     let n = |sql: &str| count(&c, sql, []);
     let by_status = {
         let mut stmt = c
-            .prepare("SELECT status, COUNT(*) FROM position GROUP BY status ORDER BY status")
+            .prepare("SELECT status, COUNT(*) FROM live_position GROUP BY status ORDER BY status")
             .db()?;
         let rows = stmt
             .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
@@ -210,27 +231,30 @@ pub fn stats(db: &Db) -> Result<StatusOutput> {
         m
     };
     Ok(StatusOutput {
-        companies: n("SELECT COUNT(*) FROM company")?,
-        companies_unscrapable: n("SELECT COUNT(*) FROM company WHERE scrape_status = 'unscrapable'")?,
-        companies_untested: n("SELECT COUNT(*) FROM company WHERE scrape_status = 'untested' AND careers_url != ''")?,
-        companies_missing_url: n("SELECT COUNT(*) FROM company WHERE careers_url = ''")?,
-        positions_open: n("SELECT COUNT(*) FROM position WHERE is_open = 1")?,
-        positions_new: n("SELECT COUNT(*) FROM position WHERE is_open = 1 AND status = 'new'")?,
-        positions_unscored: n("SELECT COUNT(*) FROM position WHERE is_open = 1 AND match_score IS NULL")?,
-        positions_skills_pending: n("SELECT COUNT(*) FROM position
+        companies: n("SELECT COUNT(*) FROM live_company")?,
+        companies_unscrapable: n("SELECT COUNT(*) FROM live_company WHERE scrape_status = 'unscrapable'")?,
+        companies_untested: n(
+            "SELECT COUNT(*) FROM live_company WHERE scrape_status = 'untested' AND careers_url != ''",
+        )?,
+        companies_missing_url: n("SELECT COUNT(*) FROM live_company WHERE careers_url = ''")?,
+        positions_open: n("SELECT COUNT(*) FROM live_position WHERE is_open = 1")?,
+        positions_new: n("SELECT COUNT(*) FROM live_position WHERE is_open = 1 AND status = 'new'")?,
+        positions_unscored: n("SELECT COUNT(*) FROM live_position WHERE is_open = 1 AND match_score IS NULL")?,
+        positions_skills_pending: n("SELECT COUNT(*) FROM live_position
              WHERE is_open = 1 AND skills_extracted_at IS NULL AND description != ''")?,
-        positions_ready: n("SELECT COUNT(*) FROM position
+        positions_ready: n("SELECT COUNT(*) FROM live_position
              WHERE is_open = 1 AND prepared_at IS NOT NULL AND status IN ('new', 'looking')")?,
-        positions_ready_closed: n("SELECT COUNT(*) FROM position
+        positions_ready_closed: n("SELECT COUNT(*) FROM live_position
              WHERE is_open = 0 AND prepared_at IS NOT NULL AND status IN ('new', 'looking')")?,
         positions_stale_score: count(
             &c,
-            "SELECT COUNT(*) FROM position WHERE is_open = 1 AND match_score IS NOT NULL
+            "SELECT COUNT(*) FROM live_position WHERE is_open = 1 AND match_score IS NOT NULL
                 AND (match_profile_version IS NULL OR match_profile_version != ?1)",
             [p.version],
         )?,
         captures_pending: n("SELECT COUNT(*) FROM capture WHERE status = 'pending'")?,
-        snapshots_needing_review: n("SELECT COUNT(*) FROM snapshot WHERE status = 'needs_review'")?,
+        snapshots_needing_review: n("SELECT COUNT(*) FROM snapshot
+             WHERE status = 'needs_review' AND company_id IN (SELECT id FROM live_company)")?,
         profile_needs_extraction: p.needs_extraction(),
         by_status,
         last_scan: scans::last_run_c(&c)?.map(|r| LastScan {
@@ -261,7 +285,7 @@ pub fn applications(db: &Db) -> Result<Vec<ApplicationRow>> {
     let mut stmt = c
         .prepare(
             "SELECT p.id, p.title, c.name, p.status, p.applied_at, p.interviewed_at, p.rejected_at
-             FROM position p JOIN company c ON c.id = p.company_id
+             FROM live_position p JOIN live_company c ON c.id = p.company_id
              WHERE p.applied_at IS NOT NULL OR p.interviewed_at IS NOT NULL OR p.rejected_at IS NOT NULL
              ORDER BY p.applied_at IS NULL, p.applied_at, p.id",
         )

@@ -41,6 +41,9 @@ pub struct UpsertCounts {
     pub new: u32,
     pub updated: u32,
     pub closed: u32,
+    /// Postings the user deleted earlier: scans leave them deleted.
+    #[serde(default)]
+    pub skipped_deleted: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -734,6 +737,7 @@ mod tests {
                 new: 1,
                 updated: 1,
                 closed: 0,
+                skipped_deleted: 0,
             }),
         };
         let v = serde_json::to_value(&r).unwrap();

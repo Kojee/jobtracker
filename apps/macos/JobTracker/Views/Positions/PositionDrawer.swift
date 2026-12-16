@@ -78,7 +78,8 @@ struct PositionDrawer: View {
         .confirmationDialog("Delete “\(d.row.title)”?", isPresented: $confirmDelete) {
             Button("Delete position", role: .destructive) { Task { await deletePosition() } }
         } message: {
-            Text("Its comments, skills and documents go with it. A later scan may find the posting again.")
+            Text("Its comments, skills and documents are hidden with it, and scans will not bring it back. "
+                + "Adding the posting’s URL again restores it.")
         }
         .sheet(isPresented: $showEditFields) {
             EditPositionSheet(detail: d) { patch in await save(patch) }

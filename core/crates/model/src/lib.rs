@@ -30,7 +30,10 @@ pub mod time;
 
 pub use sql::{fmt_date, fmt_dt, parse_date, parse_dt};
 
-pub const MIGRATIONS: &[(&str, &str)] = &[("0001_initial", include_str!("../migrations/0001_initial.sql"))];
+pub const MIGRATIONS: &[(&str, &str)] = &[
+    ("0001_initial", include_str!("../migrations/0001_initial.sql")),
+    ("0002_soft_delete", include_str!("../migrations/0002_soft_delete.sql")),
+];
 
 #[derive(Clone)]
 pub struct Db {
@@ -102,6 +105,9 @@ pub fn storage(e: rusqlite::Error) -> Error {
         other => Error::Storage(other.to_string()),
     }
 }
+
+#[cfg(test)]
+mod soft_delete_tests;
 
 #[cfg(test)]
 mod tests {

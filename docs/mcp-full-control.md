@@ -34,7 +34,8 @@ uses them instead of the tables. Raw-table access is allowed only in:
 - company lookup by name, for the same reason;
 - restore, undo and `import_django`'s empty-database check.
 
-Read sites to move are in `model` (`positions`, `companies`, `services`, `skills`, `documents`, `scans`) and `docs/src/db.rs`.
+Read sites to move are in `model` (`positions`, `companies`, `services`, `skills`, `documents`, `scans`,
+`captures`) and `docs/src/db.rs`.
 Getting a deleted position or company by id returns `NotFound`, and so does writing to one.
 
 **What happens when a deleted thing turns up again**
