@@ -4,6 +4,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(\.core) private var core
     @SceneStorage("sidebar.selection") private var selection: SidebarItem = .positions
+    @State private var pickedInitialSection = false
 
     var body: some View {
         NavigationSplitView {
@@ -18,9 +19,17 @@ struct RootView: View {
                     }
                 }
         }
+        .environment(\.navigate, NavigateAction { selection = $0 })
         .onAppear {
             if let section = DebugLaunchOptions.initialSection { selection = section }
         }
+        // An empty data folder opens on the guide rather than on an empty Positions list.
+        .onChange(of: core.stats != nil, initial: true) {
+            guard !pickedInitialSection, let stats = core.stats else { return }
+            pickedInitialSection = true
+            if DebugLaunchOptions.initialSection == nil, GuideChecklist.isFreshInstall(stats) { selection = .guide }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .showGuide)) { _ in selection = .guide }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 ServerStatusIndicator()
@@ -65,7 +74,7 @@ private struct Sidebar: View {
         List(selection: Binding<SidebarItem?>(get: { selection }, set: { if let s = $0 { selection = s } })) {
             ForEach(SidebarItem.Section.allCases, id: \.self) { section in
                 Section(section.rawValue) {
-                    ForEach(SidebarItem.allCases.filter { $0.section == section }) { item in
+                    ForEach(section.items) { item in
                         Label(item.title, systemImage: item.systemImage)
                             .badge(Text(badgeText(for: item)))
                             .tag(item)
@@ -75,7 +84,7 @@ private struct Sidebar: View {
         }
         .listStyle(.sidebar)
         .background {
-            // ⌘1...⌘8 jump to a page.
+            // ⌘1...⌘9 jump to a page.
             ForEach(SidebarItem.allCases) { item in
                 Button("") { selection = item }
                     .keyboardShortcut(item.shortcut, modifiers: .command)

@@ -24,6 +24,26 @@ enum ConnectSnippets {
         "/plugin marketplace add \(pluginPath)\n/plugin install jobtracker@jobtracker"
     }
 
+    /// After replacing the app with a newer one: refresh Claude Code's copy of the plugin.
+    static let pluginUpdateCommands = "claude plugin marketplace update jobtracker\n"
+        + "claude plugin update jobtracker@jobtracker"
+
+    /// When the update did not take: remove and install again (the token has to be entered again).
+    static func pluginReinstallCommands(pluginPath: String) -> String {
+        "claude plugin marketplace remove jobtracker\n\(marketplaceAddCommand(pluginPath: pluginPath))\n"
+            + pluginInstallCommand
+    }
+
+    static let pluginRemoveCommands = "claude plugin uninstall jobtracker@jobtracker\n"
+        + "claude plugin marketplace remove jobtracker"
+
+    static let pluginConfigureCommand = "claude plugin configure jobtracker@jobtracker"
+
+    /// Clears the "downloaded from the internet" mark from the app and the helpers inside it.
+    static func removeQuarantineCommand(appPath: String) -> String {
+        "xattr -dr com.apple.quarantine \(shellQuote(appPath))"
+    }
+
     /// Project-level `.mcp.json` for a manual Claude Code setup (no plugin): the plugin's server with the values
     /// substituted. `type: "http"` is Claude Code's name for streamable HTTP.
     static func claudeCodeMCPJSON(port: UInt16, token: String) -> String {

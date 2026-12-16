@@ -4,6 +4,10 @@ JobTracker keeps your job search on your Mac: companies, positions, CVs, applica
 Your coding agent (Claude Code, or another MCP client) does the reading and scoring by calling the app's local
 server. Nothing leaves your machine except the requests your agent and the careers-page scans make.
 
+The app has this guide built in: **Get started** in the sidebar (or Help → Get Started) shows the same steps with
+your own paths and commands, and ticks each one off as it is done. A new install opens on that page. Section 1
+below is the part you need before the app runs.
+
 Building from source instead: see `apps/macos/README.md`.
 
 ## What you need
@@ -17,7 +21,7 @@ Building from source instead: see `apps/macos/README.md`.
 
 ## 1. Install the app
 
-1. Unzip `JobTracker.zip` and drag `JobTracker.app` into `/Applications`. Do this before the first launch: the
+1. Unzip the download (`JobTracker-<version>-macos-arm64.zip`) and drag `JobTracker.app` into `/Applications`. Do this before the first launch: the
    plugin is installed from a folder inside the app, so the app must not move afterwards.
 2. The app is not signed with an Apple developer certificate, so macOS blocks it the first time. Allow it with one
    command in Terminal:

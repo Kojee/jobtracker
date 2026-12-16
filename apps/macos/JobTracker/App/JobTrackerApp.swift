@@ -14,6 +14,10 @@ struct JobTrackerApp: App {
         .defaultSize(width: 1280, height: 820)
         .commands {
             SidebarCommands()
+            // Replaces the default Help item, which only says that help is not available.
+            CommandGroup(replacing: .help) {
+                Button("Get Started") { NotificationCenter.default.post(name: .showGuide, object: nil) }
+            }
         }
         SettingsScene(core: appDelegate.client)
     }

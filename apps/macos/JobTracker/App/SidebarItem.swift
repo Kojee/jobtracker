@@ -3,7 +3,8 @@ import SwiftUI
 /// Sidebar destinations, in display order. Adding a page: add a case here, a title and icon, and a branch in
 /// `SidebarItem.destination`.
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case positions, apply, companies, scans, skills, applications, profile, connect
+    /// Case order gives the shortcuts ⌘1...⌘9, so append new pages; `Section.items` gives the sidebar order.
+    case positions, apply, companies, scans, skills, applications, profile, connect, guide
 
     var id: String { rawValue }
 
@@ -17,6 +18,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .applications: "Applications"
         case .profile: "Profile"
         case .connect: "Connect"
+        case .guide: "Get started"
         }
     }
 
@@ -30,6 +32,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .applications: "chart.bar.xaxis"
         case .profile: "person.crop.circle"
         case .connect: "point.3.connected.trianglepath.dotted"
+        case .guide: "checklist"
         }
     }
 
@@ -38,7 +41,17 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case work = "Job search"
         case sources = "Sources"
         case me = "You"
-        case settings = "Settings"
+        case setup = "Setup"
+
+        /// The section's pages, top to bottom.
+        var items: [SidebarItem] {
+            switch self {
+            case .work: [.positions, .apply, .applications]
+            case .sources: [.companies, .scans, .skills]
+            case .me: [.profile]
+            case .setup: [.guide, .connect]
+            }
+        }
     }
 
     var section: Section {
@@ -46,11 +59,11 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .positions, .apply, .applications: .work
         case .companies, .scans, .skills: .sources
         case .profile: .me
-        case .connect: .settings
+        case .connect, .guide: .setup
         }
     }
 
-    /// Keyboard shortcut ⌘1...⌘8.
+    /// Keyboard shortcut ⌘1...⌘9.
     var shortcut: KeyEquivalent { KeyEquivalent(Character(String((Self.allCases.firstIndex(of: self) ?? 0) + 1))) }
 
     @MainActor @ViewBuilder
@@ -64,6 +77,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .applications: ApplicationsView()
         case .profile: ProfileView()
         case .connect: ConnectView()
+        case .guide: GuideView()
         }
     }
 }
