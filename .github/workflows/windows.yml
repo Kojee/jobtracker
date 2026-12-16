@@ -5,9 +5,9 @@ on:
   push:
     # Branches run through their pull request (a push trigger as well would build everything twice).
     branches: [main]
-    paths-ignore: ["apps/macos/**", "**.md"]
+    paths-ignore: ["apps/macos/**", ".github/workflows/macos.yml", "Makefile", "**.md"]
   pull_request:
-    paths-ignore: ["apps/macos/**", "**.md"]
+    paths-ignore: ["apps/macos/**", ".github/workflows/macos.yml", "Makefile", "**.md"]
   workflow_dispatch:
 
 concurrency:

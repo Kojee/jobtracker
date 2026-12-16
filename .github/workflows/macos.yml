@@ -1,0 +1,140 @@
+name: macos
+# Builds and tests the macOS app, and publishes the zip that `make dist` writes. macOS minutes are the most expensive
+# ones of a private repository: changes that cannot affect this app do not start a run. (plugin/**.md does: the plugin
+# ships inside the app.)
+on:
+  push:
+    # Branches run through their pull request.
+    branches: [main]
+    paths-ignore: &ignored
+      - "apps/windows/**"
+      - ".github/workflows/windows.yml"
+      - "docs/**"
+      - "*.md"
+      - "apps/**/*.md"
+  pull_request:
+    paths-ignore: *ignored
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  app:
+    name: App (build, test, zip)
+    # Apple Silicon. The core is built for the host architecture only, so the zip is arm64.
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: "macos-release", cache-on-failure: true }
+      - name: XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+
+      # <major>.<minor> from project.yml, the run number as the patch: every build has its own version, shown in the
+      # app and in the zip's file name.
+      - name: Version of this build
+        id: version
+        run: |
+          base=$(sed -n 's/.*MARKETING_VERSION: *"\(.*\)"/\1/p' apps/macos/project.yml)
+          version="${base%.*}.${GITHUB_RUN_NUMBER}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version $version"
+
+      - name: Rust core, Tectonic and the Xcode project
+        run: make core tectonic project
+
+      - name: Tests
+        working-directory: apps/macos
+        run: >
+          xcodebuild test -scheme JobTracker -derivedDataPath DerivedData
+          -destination "platform=macOS,arch=$(uname -m)" -resultBundlePath "$RUNNER_TEMP/tests.xcresult" -quiet
+
+      - name: Build the app and the zip
+        run: make dist VERSION=${{ steps.version.outputs.version }} BUILD=${{ github.run_number }}
+
+      - name: Unpack the zip and start the app
+        run: >
+          apps/macos/scripts/test-dist.sh dist/JobTracker-${{ steps.version.outputs.version }}-macos-arm64.zip
+          out ${{ steps.version.outputs.version }}
+
+      - name: Upload the zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: JobTracker-macos
+          path: dist/*.zip
+          if-no-files-found: error
+          # Already compressed.
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload the window picture, the log and the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app-output
+          path: |
+            out
+            ${{ runner.temp }}/tests.xcresult
+          retention-days: 14
+
+  # Every push to main that passes: replace the "latest-macos" pre-release with this build, under its versioned name
+  # and under a fixed name, so one link always downloads the newest build:
+  #   https://github.com/<owner>/<repo>/releases/download/latest-macos/JobTracker-macos-arm64.zip
+  # Separate from the Windows workflow's "latest", which is deleted and created again by each Windows build.
+  release:
+    name: Publish the "latest-macos" pre-release
+    needs: app
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: macos-release-latest
+      cancel-in-progress: false
+    steps:
+      - name: Download the zip
+        uses: actions/download-artifact@v4
+        with:
+          name: JobTracker-macos
+          path: zip
+
+      - name: Replace the "latest-macos" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.app.outputs.version }}
+        run: |
+          set -euo pipefail
+          versioned="zip/JobTracker-${VERSION}-macos-arm64.zip"
+          test -f "$versioned" || { ls -l zip; echo "missing $versioned" >&2; exit 1; }
+          cp "$versioned" zip/JobTracker-macos-arm64.zip
+          cat > notes.md <<NOTES
+          macOS app built from ${GITHUB_SHA::7} by run ${GITHUB_RUN_NUMBER}. Needs a Mac with Apple Silicon and macOS 14 or later. Replaced on every push to main that changes the app.
+
+          Unzip it, drag JobTracker.app into Applications, then allow it once in Terminal (it is not signed with an Apple developer certificate):
+
+              xattr -dr com.apple.quarantine /Applications/JobTracker.app
+          NOTES
+          gh release delete latest-macos --cleanup-tag --yes || true
+          gh release create latest-macos --prerelease --target "$GITHUB_SHA" \
+            --title "JobTracker ${VERSION} for macOS (latest build of main)" \
+            --notes-file notes.md \
+            "$versioned" zip/JobTracker-macos-arm64.zip

@@ -15,6 +15,8 @@ DEST     := /Applications/JobTracker.app
 PLUGIN   := $(DEST)/Contents/Resources/plugin
 BUNDLE   := net.marcofilippozzi.jobtracker
 VERSION  := $(shell sed -n 's/.*MARKETING_VERSION: *"\(.*\)"/\1/p' $(MACOS)/project.yml)
+# CFBundleVersion. CI passes its run number, and a VERSION of its own: make dist VERSION=0.1.42 BUILD=42
+BUILD    := 1
 DIST     := dist
 ZIP      := $(DIST)/JobTracker-$(VERSION)-macos-$(shell uname -m).zip
 LSREG    := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
@@ -38,7 +40,8 @@ project:
 release: core tectonic project
 	xcodebuild -project $(MACOS)/JobTracker.xcodeproj -scheme JobTracker -configuration Release \
 		-derivedDataPath $(DERIVED) -destination "platform=macOS,arch=$$(uname -m)" \
-		ARCHS=$$(uname -m) ONLY_ACTIVE_ARCH=YES -quiet build
+		ARCHS=$$(uname -m) ONLY_ACTIVE_ARCH=YES \
+		MARKETING_VERSION=$(VERSION) CURRENT_PROJECT_VERSION=$(BUILD) -quiet build
 
 # Quit any running JobTracker (Debug or installed) and wait for it to exit, so the database is closed cleanly.
 quit:
