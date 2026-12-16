@@ -46,6 +46,14 @@ That folder holds your real data: never point a development build at it, and nev
 Data folder: `JOBTRACKER_DATA_DIR` (environment), else `-JOBTRACKER_DATA_DIR <path>` as a launch argument or user
 default, else `~/Library/Application Support/JobTracker`. (`open` does not pass your shell environment; use `--env`.)
 
+## CI and the published build
+
+The `macos` GitHub Actions workflow runs the tests, `make dist` and `scripts/test-dist.sh` (unpacks the zip, starts the
+app on an empty data folder, checks its server) on pull requests and on `main`. A push to `main` that passes replaces
+the `latest-macos` pre-release; `JobTracker-macos-arm64.zip` there is always the newest build. The version is
+`<major>.<minor>` of `MARKETING_VERSION` with the workflow's run number as the patch. Windows has its own release,
+`latest`, with its own numbering. Changes to `apps/windows` and to documentation alone do not start a build.
+
 ## Run a development build
 
 Use a separate, durable data folder, e.g. `data/dev` at the repo root (git-ignored), seeded from a copy of the real
