@@ -207,7 +207,7 @@ pub fn apply_skills(db: &Db, input: &ApplySkillsInput) -> Result<ApplySkillsOutp
     let (mut n_positions, mut n_links) = (0, 0);
     for row in &input.positions {
         let exists: Option<i64> = tx
-            .query_row("SELECT id FROM position WHERE id = ?1", [row.id], |r| r.get(0))
+            .query_row("SELECT id FROM live_position WHERE id = ?1", [row.id], |r| r.get(0))
             .optional()
             .db()?;
         if exists.is_none() {
@@ -330,7 +330,7 @@ pub fn summary(db: &Db, include_closed: bool) -> Result<SkillsSummary> {
     let (analysed, good_fit_positions): (u32, u32) = c
         .query_row(
             &format!(
-                "SELECT COUNT(*), COALESCE(SUM(p.match_score >= ?1), 0) FROM position p
+                "SELECT COUNT(*), COALESCE(SUM(p.match_score >= ?1), 0) FROM live_position p
                  WHERE {open} AND EXISTS (SELECT 1 FROM position_skill ps WHERE ps.position_id = p.id)"
             ),
             [GOOD_FIT_SCORE],
@@ -340,7 +340,7 @@ pub fn summary(db: &Db, include_closed: bool) -> Result<SkillsSummary> {
     let mut stmt = c
         .prepare(&format!(
             "SELECT {COLS}, COUNT(*), COALESCE(SUM(ps.required), 0), COALESCE(SUM(p.match_score >= ?1), 0)
-             FROM skill JOIN position_skill ps ON ps.skill_id = skill.id JOIN position p ON p.id = ps.position_id
+             FROM skill JOIN position_skill ps ON ps.skill_id = skill.id JOIN live_position p ON p.id = ps.position_id
              WHERE {open}
              GROUP BY skill.id ORDER BY skill.name"
         ))

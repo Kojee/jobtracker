@@ -167,7 +167,7 @@ pub(crate) fn cover_letters_for_examples(c: &Connection) -> Result<Vec<(Document
     let sql = format!(
         "SELECT {cols}, co.name, p.title,
             EXISTS (SELECT 1 FROM document_revision r WHERE r.document_id = d.id AND r.sent = 1) AS was_sent
-         FROM document d JOIN position p ON p.id = d.position_id JOIN company co ON co.id = p.company_id
+         FROM document d JOIN live_position p ON p.id = d.position_id JOIN live_company co ON co.id = p.company_id
          WHERE d.kind = 'cover_letter' AND d.source != ''
          ORDER BY was_sent DESC, d.updated_at DESC, d.id DESC"
     );

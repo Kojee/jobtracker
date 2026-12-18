@@ -62,10 +62,14 @@ pub struct CompanyPatch {
 }
 
 pub(crate) fn get_c(c: &Connection, id: Id) -> Result<Company> {
-    c.query_row(&format!("SELECT {COLS} FROM company WHERE id = ?1"), [id], from_row)
-        .optional()
-        .db()?
-        .ok_or_else(|| not_found("company", id))
+    c.query_row(
+        &format!("SELECT {COLS} FROM live_company AS company WHERE id = ?1"),
+        [id],
+        from_row,
+    )
+    .optional()
+    .db()?
+    .ok_or_else(|| not_found("company", id))
 }
 
 pub fn get(db: &Db, id: Id) -> Result<Company> {
@@ -77,9 +81,9 @@ pub fn list(db: &Db) -> Result<Vec<CompanyItem>> {
     let c = db.conn();
     let sql = format!(
         "SELECT {COLS},
-            (SELECT COUNT(*) FROM position p WHERE p.company_id = company.id AND p.is_open = 1),
-            (SELECT COUNT(*) FROM position p WHERE p.company_id = company.id AND p.is_open = 1 AND p.status = 'new')
-         FROM company ORDER BY company.name"
+            (SELECT COUNT(*) FROM live_position p WHERE p.company_id = company.id AND p.is_open = 1),
+            (SELECT COUNT(*) FROM live_position p WHERE p.company_id = company.id AND p.is_open = 1 AND p.status = 'new')
+         FROM live_company AS company ORDER BY company.name"
     );
     let mut stmt = c.prepare(&sql).db()?;
     let rows = stmt
@@ -98,7 +102,7 @@ pub fn list(db: &Db) -> Result<Vec<CompanyItem>> {
 /// URL that is untested or ok, plus unscrapable ones when `include_unscrapable` (paused ones never).
 pub fn list_scannable(db: &Db, ids: &[Id], include_unscrapable: bool) -> Result<Vec<Company>> {
     let c = db.conn();
-    let mut sql = format!("SELECT {COLS} FROM company WHERE careers_url != ''");
+    let mut sql = format!("SELECT {COLS} FROM live_company AS company WHERE careers_url != ''");
     let mut params: Vec<Value> = Vec::new();
     if !ids.is_empty() {
         sql.push_str(&format!(" AND id IN ({})", sql::placeholders(1, ids.len())));
@@ -119,6 +123,9 @@ pub(crate) fn create_c(c: &Connection, new: &NewCompany) -> Result<Company> {
     if name.is_empty() {
         return Err(Error::Invalid("company name is required".into()));
     }
+    if let Some(id) = deleted_id_by_name(c, name)? {
+        return restore_as(c, id, new);
+    }
     c.execute(
         "INSERT INTO company (name, careers_url, website, notes, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![name, new.careers_url.trim(), new.website.trim(), new.notes, now_text()],
@@ -127,6 +134,39 @@ pub(crate) fn create_c(c: &Connection, new: &NewCompany) -> Result<Company> {
     get_c(c, c.last_insert_rowid())
 }
 
+/// The deleted company to restore for `name`, unless a live one has that name.
+fn deleted_id_by_name(c: &Connection, name: &str) -> Result<Option<Id>> {
+    c.query_row(
+        "SELECT id FROM company /* incl. deleted */
+         WHERE deleted_at IS NOT NULL AND name = ?1 COLLATE NOCASE
+            AND NOT EXISTS (SELECT 1 FROM live_company l WHERE l.name = ?1 COLLATE NOCASE)
+         ORDER BY name != ?1, id LIMIT 1",
+        [name],
+        |r| r.get(0),
+    )
+    .optional()
+    .db()
+}
+
+/// Undelete a company because it was added again: its positions return, except those deleted one by one. The
+/// fields given in `new` replace the old ones.
+fn restore_as(c: &Connection, id: Id, new: &NewCompany) -> Result<Company> {
+    let tx = c.unchecked_transaction().db()?;
+    tx.execute("UPDATE company SET deleted_at = NULL WHERE id = ?1", [id])
+        .db()?;
+    let given = |s: &str| (!s.trim().is_empty()).then(|| s.to_string());
+    let patch = CompanyPatch {
+        careers_url: given(&new.careers_url),
+        website: given(&new.website),
+        notes: given(&new.notes),
+        ..Default::default()
+    };
+    let company = update_c(&tx, id, &patch)?;
+    tx.commit().db()?;
+    Ok(company)
+}
+
+/// Add a company. One deleted earlier under the same name (ignoring case) is restored instead.
 pub fn create(db: &Db, new: &NewCompany) -> Result<Company> {
     create_c(&db.conn(), new)
 }
@@ -145,13 +185,13 @@ pub fn get_or_create_by_name(db: &Db, name: &str, careers_url: &str) -> Result<(
 }
 
 /// Case-insensitive lookup by `new.name`, creating the company from `new` when missing. An existing company is
-/// returned unchanged. Returns (company, created).
+/// returned unchanged; a deleted one is restored and counts as created. Returns (company, created).
 pub fn get_or_create(db: &Db, new: &NewCompany) -> Result<(Company, bool)> {
     let c = db.conn();
     let name = new.name.trim();
     let found = c
         .query_row(
-            &format!("SELECT {COLS} FROM company WHERE name = ?1 COLLATE NOCASE ORDER BY id LIMIT 1"),
+            &format!("SELECT {COLS} FROM live_company AS company WHERE name = ?1 COLLATE NOCASE ORDER BY id LIMIT 1"),
             [name],
             from_row,
         )
@@ -164,13 +204,21 @@ pub fn get_or_create(db: &Db, new: &NewCompany) -> Result<(Company, bool)> {
 }
 
 pub fn update(db: &Db, id: Id, patch: &CompanyPatch) -> Result<Company> {
-    let c = db.conn();
-    let current = get_c(&c, id)?;
+    update_c(&db.conn(), id, patch)
+}
+
+fn update_c(c: &Connection, id: Id, patch: &CompanyPatch) -> Result<Company> {
+    let current = get_c(c, id)?;
     let mut sets: Vec<(&str, Value)> = Vec::new();
     if let Some(name) = &patch.name {
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::Invalid("company name is required".into()));
+        }
+        if name != current.name && deleted_id_by_name(c, name)?.is_some() {
+            return Err(Error::Invalid(format!(
+                "a deleted company is called {name}; add a company with that name to restore it"
+            )));
         }
         sets.push(("name", text(name)));
     }
@@ -193,12 +241,19 @@ pub fn update(db: &Db, id: Id, patch: &CompanyPatch) -> Result<Company> {
     if let Some(notes) = &patch.notes {
         sets.push(("notes", text(notes.as_str())));
     }
-    sql::update_row(&c, "company", id, sets)?;
-    get_c(&c, id)
+    sql::update_row(c, "company", id, sets)?;
+    get_c(c, id)
 }
 
+/// Hide a company and everything under it. Nothing is removed: adding the company again brings it back.
 pub fn delete(db: &Db, id: Id) -> Result<()> {
-    let n = db.conn().execute("DELETE FROM company WHERE id = ?1", [id]).db()?;
+    let n = db
+        .conn()
+        .execute(
+            "UPDATE company SET deleted_at = ?1 WHERE id = ?2 AND deleted_at IS NULL",
+            params![now_text(), id],
+        )
+        .db()?;
     if n == 0 {
         return Err(not_found("company", id));
     }
@@ -208,7 +263,8 @@ pub fn delete(db: &Db, id: Id) -> Result<()> {
 pub(crate) fn mark_ok_c(c: &Connection, id: Id, adapter: &str) -> Result<Company> {
     let n = c
         .execute(
-            "UPDATE company SET scrape_status = 'ok', adapter = ?1, last_scanned_at = ?2, scrape_note = '' WHERE id = ?3",
+            "UPDATE company SET scrape_status = 'ok', adapter = ?1, last_scanned_at = ?2, scrape_note = ''
+             WHERE id = ?3 AND deleted_at IS NULL",
             params![adapter, now_text(), id],
         )
         .db()?;
@@ -228,7 +284,8 @@ pub fn mark_company_unscrapable(db: &Db, id: Id, reason: &str) -> Result<Company
     let c = db.conn();
     let n = c
         .execute(
-            "UPDATE company SET scrape_status = 'unscrapable', scrape_note = ?1, last_scanned_at = ?2 WHERE id = ?3",
+            "UPDATE company SET scrape_status = 'unscrapable', scrape_note = ?1, last_scanned_at = ?2
+             WHERE id = ?3 AND deleted_at IS NULL",
             params![reason, now_text(), id],
         )
         .db()?;
@@ -246,18 +303,16 @@ pub fn mark_scanned(db: &Db, id: Id, adapter: Option<&str>) -> Result<Company> {
         sets.push(("adapter", text(a)));
     }
     let c = db.conn();
-    if sql::update_row(&c, "company", id, sets)? == 0 {
-        return Err(not_found("company", id));
-    }
+    get_c(&c, id)?;
+    sql::update_row(&c, "company", id, sets)?;
     get_c(&c, id)
 }
 
 /// The user checked an unscrapable company's site by hand today.
 pub fn mark_checked_manually(db: &Db, id: Id) -> Result<Company> {
     let c = db.conn();
-    if sql::update_row(&c, "company", id, vec![("last_checked_manually_at", text(now_text()))])? == 0 {
-        return Err(not_found("company", id));
-    }
+    get_c(&c, id)?;
+    sql::update_row(&c, "company", id, vec![("last_checked_manually_at", text(now_text()))])?;
     get_c(&c, id)
 }
 
@@ -268,9 +323,8 @@ pub fn reset_scrape(db: &Db, id: Id) -> Result<Company> {
         ("scrape_status", text(ScrapeStatus::Untested.as_str())),
         ("scrape_note", text("")),
     ];
-    if sql::update_row(&c, "company", id, sets)? == 0 {
-        return Err(not_found("company", id));
-    }
+    get_c(&c, id)?;
+    sql::update_row(&c, "company", id, sets)?;
     get_c(&c, id)
 }
 

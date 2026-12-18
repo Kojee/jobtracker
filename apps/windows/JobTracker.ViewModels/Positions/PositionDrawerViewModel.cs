@@ -546,7 +546,8 @@ public sealed partial class PositionDrawerViewModel : ObservableObject
     {
         if (PositionId is not { } id || Detail is not { } d) return;
         var confirmed = await _shell.ConfirmAsync($"Delete “{d.row.title}”?",
-            "Its comments, skills and documents go with it. A later scan may find the posting again.",
+            "Its comments, skills and documents are hidden with it, and scans will not bring it back. "
+                + "Adding the posting’s URL again restores it.",
             "Delete position", destructive: true);
         if (!confirmed) return;
         IsBusy = true;

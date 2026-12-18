@@ -573,14 +573,9 @@ impl Core {
         }
         self.position_detail(id)
     }
+    /// Hides the position; its documents and their files stay, so it can be restored.
     pub fn delete_position(&self, id: i64) -> Result<(), CoreError> {
-        let docs = model::documents::for_position(self.db(), id)?;
-        model::positions::delete(self.db(), id)?;
-        let documents = self.inner.documents();
-        for doc in docs {
-            documents.delete_files(doc.id)?;
-        }
-        Ok(())
+        Ok(model::positions::delete(self.db(), id)?)
     }
     pub fn add_comment(&self, position_id: i64, text: String) -> Result<CommentRow, CoreError> {
         model::positions::get(self.db(), position_id)?;

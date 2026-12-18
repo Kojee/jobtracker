@@ -7,6 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use types::domain::{Id, Position, PositionStatus, QuestionAnswer, Source, FRESHNESS_BONUS, STALE_PENALTY};
 use types::mcp::MatchScore;
+use types::urls::normalize_url;
 use types::{Error, Result};
 
 use crate::sql::{self, date_value, dt_value, fmt_dt, not_found, now, text, SqlResult};
@@ -97,7 +98,7 @@ fn item_select() -> String {
             (SELECT COUNT(*) FROM comment cm WHERE cm.position_id = p.id),
             EXISTS (SELECT 1 FROM document d WHERE d.position_id = p.id AND d.kind = 'cv'),
             EXISTS (SELECT 1 FROM document d WHERE d.position_id = p.id AND d.kind = 'cover_letter')
-         FROM position p JOIN company c ON c.id = p.company_id",
+         FROM live_position p JOIN live_company c ON c.id = p.company_id",
         priority = priority_sql()
     )
 }
@@ -145,7 +146,7 @@ pub(crate) fn query_items(
 }
 
 pub(crate) fn count_where(c: &Connection, where_sql: &str, params: Vec<Value>) -> Result<usize> {
-    let mut sql = "SELECT COUNT(*) FROM position p JOIN company c ON c.id = p.company_id".to_string();
+    let mut sql = "SELECT COUNT(*) FROM live_position p JOIN live_company c ON c.id = p.company_id".to_string();
     if !where_sql.is_empty() {
         sql.push_str(" WHERE ");
         sql.push_str(where_sql);
@@ -352,7 +353,7 @@ pub fn search(db: &Db, query: &str, limit: usize) -> Result<Vec<PositionItem>> {
 
 pub(crate) fn get_c(c: &Connection, id: Id) -> Result<Position> {
     c.query_row(
-        &format!("SELECT {COLS} FROM position p WHERE p.id = ?1"),
+        &format!("SELECT {COLS} FROM live_position p WHERE p.id = ?1"),
         [id],
         from_row,
     )
@@ -447,8 +448,71 @@ pub(crate) fn create_c(c: &Connection, new: &NewPosition) -> Result<Position> {
     get_c(c, c.last_insert_rowid())
 }
 
+/// Add a position. One of the same company deleted earlier is restored instead when it is the same posting: same
+/// normalised URL, or same title when neither has a URL.
 pub fn create(db: &Db, new: &NewPosition) -> Result<Position> {
-    create_c(&db.conn(), new)
+    let c = db.conn();
+    match deleted_match(&c, new)? {
+        Some(id) => restore_as(&c, id, new),
+        None => create_c(&c, new),
+    }
+}
+
+fn deleted_match(c: &Connection, new: &NewPosition) -> Result<Option<Id>> {
+    let mut stmt = c
+        .prepare(
+            "SELECT id, url, title FROM position /* incl. deleted */
+             WHERE company_id = ?1 AND deleted_at IS NOT NULL ORDER BY first_seen_at DESC, id DESC",
+        )
+        .db()?;
+    let rows = stmt
+        .query_map([new.company_id], |r| {
+            Ok((r.get::<_, Id>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+        })
+        .db()?;
+    let (url, title) = (new.url.trim(), new.title.trim());
+    let norm = normalize_url(url);
+    for row in rows {
+        let (id, old_url, old_title) = row.db()?;
+        let same = if url.is_empty() {
+            old_url.is_empty() && old_title == title
+        } else {
+            !old_url.is_empty() && normalize_url(&old_url) == norm
+        };
+        if same {
+            return Ok(Some(id));
+        }
+    }
+    Ok(None)
+}
+
+/// Undelete a position because it was added again. The fields given in `new` replace the old ones; the rest (status,
+/// score, comments, documents) is as it was.
+fn restore_as(c: &Connection, id: Id, new: &NewPosition) -> Result<Position> {
+    let given = |s: &str| (!s.trim().is_empty()).then(|| s.to_string());
+    let patch = PositionPatch {
+        title: Some(new.title.clone()),
+        url: given(new.url.trim()),
+        location: given(&new.location),
+        description: given(&new.description),
+        salary: given(&new.salary),
+        external_id: given(&new.external_id),
+        status: new.status,
+        applied_at: new.applied_at.map(Some),
+        interviewed_at: new.interviewed_at.map(Some),
+        rejected_at: new.rejected_at.map(Some),
+        next_action: given(&new.next_action),
+        contact: given(&new.contact),
+        notes: given(&new.notes),
+        is_open: Some(new.is_open.unwrap_or(true)),
+        ..Default::default()
+    };
+    let tx = c.unchecked_transaction().db()?;
+    tx.execute("UPDATE position SET deleted_at = NULL WHERE id = ?1", [id])
+        .db()?;
+    let updated = update_c(&tx, id, &patch, Local::now().date_naive())?;
+    tx.commit().db()?;
+    Ok(updated.position)
 }
 
 /// Fields a user (UI, API) may change. `None` leaves a field alone; for nullable dates `Some(None)` clears it.
@@ -490,8 +554,11 @@ pub fn update(db: &Db, id: Id, patch: &PositionPatch) -> Result<PositionUpdate> 
 
 /// `update` with an explicit "today" (tests).
 pub fn update_on(db: &Db, id: Id, patch: &PositionPatch, today: NaiveDate) -> Result<PositionUpdate> {
-    let c = db.conn();
-    let current = get_c(&c, id)?;
+    update_c(&db.conn(), id, patch, today)
+}
+
+fn update_c(c: &Connection, id: Id, patch: &PositionPatch, today: NaiveDate) -> Result<PositionUpdate> {
+    let current = get_c(c, id)?;
     let mut applied_at = patch.applied_at;
     let mut interviewed_at = patch.interviewed_at;
     let mut rejected_at = patch.rejected_at;
@@ -564,15 +631,23 @@ pub fn update_on(db: &Db, id: Id, patch: &PositionPatch, today: NaiveDate) -> Re
     if !sets.is_empty() {
         sets.push(("updated_at", text(fmt_dt(now()))));
     }
-    sql::update_row(&c, "position", id, sets)?;
+    sql::update_row(c, "position", id, sets)?;
     Ok(PositionUpdate {
-        position: get_c(&c, id)?,
+        position: get_c(c, id)?,
         became_applied: changed_status == Some(PositionStatus::Applied),
     })
 }
 
+/// Hide a position. The row, its comments and its documents stay, so scans know not to add the posting again and
+/// adding it by hand brings it back.
 pub fn delete(db: &Db, id: Id) -> Result<()> {
-    let n = db.conn().execute("DELETE FROM position WHERE id = ?1", [id]).db()?;
+    let n = db
+        .conn()
+        .execute(
+            "UPDATE position SET deleted_at = ?1 WHERE id = (SELECT id FROM live_position WHERE id = ?2)",
+            params![fmt_dt(now()), id],
+        )
+        .db()?;
     if n == 0 {
         return Err(not_found("position", id));
     }
@@ -589,7 +664,7 @@ pub fn apply_matches(db: &Db, matches: &[MatchScore]) -> Result<(usize, i32)> {
     for m in matches {
         tx.execute(
             "UPDATE position SET match_score = ?1, match_rationale = ?2, match_profile_version = ?3, matched_at = ?4
-             WHERE id = ?5",
+             WHERE id = (SELECT id FROM live_position WHERE id = ?5)",
             params![m.score, m.rationale, version, now_s, m.id],
         )
         .db()?;
@@ -662,9 +737,9 @@ pub fn detail_candidates(db: &Db, position_ids: &[Id], company_ids: &[Id], empty
 /// Replace the description (fetched detail page).
 pub fn set_description(db: &Db, id: Id, description: &str) -> Result<()> {
     let sets = vec![("description", text(description)), ("updated_at", text(fmt_dt(now())))];
-    if sql::update_row(&db.conn(), "position", id, sets)? == 0 {
-        return Err(not_found("position", id));
-    }
+    let c = db.conn();
+    get_c(&c, id)?;
+    sql::update_row(&c, "position", id, sets)?;
     Ok(())
 }
 

@@ -134,6 +134,15 @@ fn positions_list_filter_and_update_stamp_applied_date() {
     assert!(core.apply_queue().unwrap().is_empty());
     core.delete_position(p.row.id).unwrap();
     assert!(matches!(core.get_position(p.row.id), Err(CoreError::NotFound(_))));
+    assert!(core.applications().unwrap().is_empty());
+
+    // Hidden, not gone: adding the same posting again restores it with its sent documents.
+    let again = core
+        .create_position(p.row.company_id, p.row.title.clone(), p.row.url.clone(), String::new())
+        .unwrap();
+    assert_eq!(again.row.id, p.row.id);
+    assert_eq!(again.row.status, "applied");
+    assert!(core.list_revisions(letter.id).unwrap().iter().any(|r| r.sent));
 }
 
 #[test]

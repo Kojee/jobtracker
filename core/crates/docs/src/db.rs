@@ -231,8 +231,7 @@ pub fn set_profile_cv_text(c: &Connection, cv_text: &str) -> rusqlite::Result<()
 /// (company name, position title) for the cover letter header.
 pub fn position_header(c: &Connection, position_id: Id) -> rusqlite::Result<Option<(String, String)>> {
     c.query_row(
-        "SELECT company.name, position.title FROM position JOIN company ON company.id = position.company_id
-         WHERE position.id = ?1",
+        "SELECT c.name, p.title FROM live_position p JOIN live_company c ON c.id = p.company_id WHERE p.id = ?1",
         [position_id],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )
@@ -241,7 +240,7 @@ pub fn position_header(c: &Connection, position_id: Id) -> rusqlite::Result<Opti
 
 pub fn position_exists(c: &Connection, position_id: Id) -> rusqlite::Result<bool> {
     c.query_row(
-        "SELECT EXISTS(SELECT 1 FROM position WHERE id = ?1)",
+        "SELECT EXISTS(SELECT 1 FROM live_position WHERE id = ?1)",
         [position_id],
         |r| r.get(0),
     )

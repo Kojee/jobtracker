@@ -37,7 +37,7 @@ fn from_row(r: &Row) -> rusqlite::Result<CaptureItem> {
     })
 }
 
-const FROM: &str = "FROM capture ca LEFT JOIN company co ON co.id = ca.company_id";
+const FROM: &str = "FROM capture ca LEFT JOIN live_company co ON co.id = ca.company_id";
 
 fn get_c(c: &Connection, id: Id) -> Result<CaptureItem> {
     c.query_row(&format!("SELECT {COLS} {FROM} WHERE ca.id = ?1"), [id], from_row)

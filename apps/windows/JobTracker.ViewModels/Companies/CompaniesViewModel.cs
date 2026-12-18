@@ -263,7 +263,7 @@ public sealed partial class CompaniesViewModel : ObservableObject
     {
         var open = c.openPositions == 1 ? "1 open position" : $"{c.openPositions} open positions";
         return $"This also deletes every position of {c.name} ({open}, plus closed ones), with their comments, "
-            + "documents and scores. It cannot be undone.";
+            + "documents and scores. Adding a company with the same name restores them.";
     }
 
     internal async Task DeleteAsync(CompanyRowViewModel row)

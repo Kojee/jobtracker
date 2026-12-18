@@ -189,7 +189,7 @@ pub struct SnapshotPatch {
 fn get_snapshot_c(c: &Connection, id: Id) -> Result<SnapshotItem> {
     c.query_row(
         &format!(
-            "SELECT {SNAP_COLS}, co.name, co.careers_url FROM snapshot s JOIN company co ON co.id = s.company_id
+            "SELECT {SNAP_COLS}, co.name, co.careers_url FROM snapshot s JOIN live_company co ON co.id = s.company_id
              WHERE s.id = ?1"
         ),
         [id],
@@ -263,8 +263,9 @@ pub fn supersede_needs_review(db: &Db, company_id: Id) -> Result<usize> {
 /// Newest first, optionally restricted to one run and/or one status.
 pub fn list_snapshots(db: &Db, run_id: Option<Id>, status: Option<SnapshotStatus>) -> Result<Vec<SnapshotItem>> {
     let c = db.conn();
-    let mut sql =
-        format!("SELECT {SNAP_COLS}, co.name, co.careers_url FROM snapshot s JOIN company co ON co.id = s.company_id");
+    let mut sql = format!(
+        "SELECT {SNAP_COLS}, co.name, co.careers_url FROM snapshot s JOIN live_company co ON co.id = s.company_id"
+    );
     let mut clauses = Vec::new();
     let mut params: Vec<Value> = Vec::new();
     if let Some(r) = run_id {

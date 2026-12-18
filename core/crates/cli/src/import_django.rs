@@ -268,7 +268,8 @@ pub fn run(core: &mcp::Core, django_data_dir: &Path, replace: bool) -> anyhow::R
     // Refuse a non-empty target unless --replace.
     let existing: i64 = core.db.with(|c| {
         c.query_row(
-            "SELECT (SELECT COUNT(*) FROM company) + (SELECT COUNT(*) FROM position)",
+            "SELECT (SELECT COUNT(*) FROM company /* incl. deleted */)
+                + (SELECT COUNT(*) FROM position /* incl. deleted */)",
             [],
             |r| r.get(0),
         )
