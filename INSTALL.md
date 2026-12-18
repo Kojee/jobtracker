@@ -16,8 +16,9 @@ Building from source instead: see `apps/macos/README.md`.
 ## What you need
 
 - A Mac with Apple Silicon, macOS 14 or later.
-- [Claude Code](https://claude.com/claude-code), or another MCP client that speaks streamable HTTP (Cursor, Claude
-  Desktop through a bridge). This guide follows Claude Code.
+- [Claude Code](https://claude.com/claude-code), [Antigravity](https://antigravity.google) (Gemini), or another MCP
+  client that speaks streamable HTTP (Cursor, Claude Desktop through a bridge). This guide follows Claude Code;
+  [Connect Antigravity](#connect-antigravity) has the Antigravity steps.
 - Your CV. A LaTeX file (`.tex`) is needed for tailored CVs (`/tailor`, `/prep`); `.pdf`, `.txt` and `.docx` are
   enough for the profile and for scoring positions.
 - Optional: Chrome, for the extension that fills application forms.
@@ -58,6 +59,28 @@ The plugin adds six commands. Type the short name and pick the `jobtracker:` ent
 
 Other clients: the "Other MCP clients" card on the same screen has the configuration for Cursor, Claude Desktop and
 plain HTTP. There the six workflows appear as MCP prompts with the same names.
+
+### Connect Antigravity
+
+The app ships an Antigravity plugin with the same six commands and the connection to the app. Copy it into
+Antigravity's plugin folder:
+
+```sh
+mkdir -p ~/.gemini/config/plugins
+cp -R /Applications/JobTracker.app/Contents/Resources/plugin/antigravity/jobtracker ~/.gemini/config/plugins/
+```
+
+Then in Antigravity open the plugin settings, pick **jobtracker** and fill in the two fields: the **token** and the
+**port** (47831 unless you changed it), both shown on the app's Connect screen. The plugin stays off until they are
+filled in; turn it on. If it is not listed yet, restart Antigravity.
+
+The six commands are `/scan`, `/match`, `/skills`, `/profile`, `/tailor` and `/prep`. The first time the agent uses
+one of the app's tools, Antigravity asks for permission; allow the `jobtracker` tools. Every other tool (listing,
+editing, deleting and undoing companies, positions, comments, answers and the profile) works the same as in Claude
+Code.
+
+Antigravity keeps its own copy of the plugin, so after updating JobTracker run the `cp` command again (your token
+and port are kept).
 
 ## 3. First run
 
@@ -135,6 +158,12 @@ You need Windows 10 (version 2004) or later on an x64 PC. The app looks and work
   and you do not pick or move any folder. The server indicator is in the title bar.
 - **Connect Claude Code.** Run the commands from the Connect page in PowerShell. The plugin folder is
   `%LOCALAPPDATA%\JobTracker\plugin`, a copy the app keeps up to date at a path that does not change.
+- **Connect Antigravity.** Copy the plugin in PowerShell, then continue as above:
+
+  ```powershell
+  New-Item -ItemType Directory -Force "$env:USERPROFILE\.gemini\config\plugins" | Out-Null
+  Copy-Item -Recurse -Force "$env:LOCALAPPDATA\JobTracker\plugin\antigravity\jobtracker" "$env:USERPROFILE\.gemini\config\plugins\"
+  ```
 - **LaTeX.** The app comes with the packages most CVs use, so the first compile does not download 55 MB. A CV that
   needs another package downloads it the first time.
 - **Extension.** It works in Chrome and Edge (`edge://extensions`).
