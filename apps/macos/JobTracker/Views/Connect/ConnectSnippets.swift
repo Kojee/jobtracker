@@ -121,6 +121,14 @@ enum ConnectSnippets {
             + shellQuote("Authorization: \(authorizationHeader(token: token))")
     }
 
+    // MARK: Antigravity
+
+    /// The Terminal way to do what the card's Install button does.
+    static func antigravityInstallCommand(pluginPath: String) -> String {
+        "mkdir -p ~/.gemini/config/plugins && cp -R "
+            + "\(shellQuote(pluginPath + "/" + AntigravityPlugin.bundledSubpath)) ~/.gemini/config/plugins/"
+    }
+
     // MARK: token masking
 
     /// `abcd••••••••wxyz`: the first and last four characters, the rest as bullets (at most 12, so the field keeps
@@ -157,6 +165,62 @@ enum ConnectSnippets {
         let safe = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+:@=,%")
         if !s.isEmpty, s.unicodeScalars.allSatisfy({ safe.contains($0) }) { return s }
         return "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+}
+
+/// The Antigravity plugin shipped inside the plugin folder (`plugin/antigravity/jobtracker`), and its installed copy
+/// in `~/.gemini/config/plugins/jobtracker`. Antigravity keeps the token and port in its own settings, not in this
+/// folder, so replacing the folder keeps them.
+enum AntigravityPlugin {
+    static let bundledSubpath = "antigravity/jobtracker"
+
+    enum Status: Equatable {
+        /// No `~/.gemini` folder: Antigravity has never run on this account.
+        case noAntigravity
+        case notInstalled
+        /// Installed, but its files differ from this app's copy (an older app put it there, or it was edited).
+        case outdated
+        case current
+    }
+
+    static func source(pluginURL: URL?) -> URL? {
+        pluginURL?.appendingPathComponent(bundledSubpath, isDirectory: true)
+    }
+
+    static func destination(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+        home.appendingPathComponent(".gemini/config/plugins/jobtracker", isDirectory: true)
+    }
+
+    static func status(source: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                       fileManager: FileManager = .default) -> Status {
+        let dest = destination(home: home)
+        guard fileManager.fileExists(atPath: dest.appendingPathComponent("plugin.json").path) else {
+            let gemini = home.appendingPathComponent(".gemini", isDirectory: true)
+            return fileManager.fileExists(atPath: gemini.path) ? .notInstalled : .noAntigravity
+        }
+        return files(in: source, fileManager) == files(in: dest, fileManager) ? .current : .outdated
+    }
+
+    /// Replace the installed copy with this app's.
+    static func install(source: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                        fileManager: FileManager = .default) throws {
+        let dest = destination(home: home)
+        try fileManager.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if fileManager.fileExists(atPath: dest.path) { try fileManager.removeItem(at: dest) }
+        try fileManager.copyItem(at: source, to: dest)
+    }
+
+    /// Relative path → contents of every file under `root`.
+    private static func files(in root: URL, _ fileManager: FileManager) -> [String: Data] {
+        let base = root.standardizedFileURL.path
+        var out: [String: Data] = [:]
+        let items = fileManager.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey])
+        while let url = items?.nextObject() as? URL {
+            guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
+                  url.lastPathComponent != ".DS_Store" else { continue }
+            out[String(url.standardizedFileURL.path.dropFirst(base.count))] = try? Data(contentsOf: url)
+        }
+        return out
     }
 }
 

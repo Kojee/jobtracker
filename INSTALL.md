@@ -62,8 +62,9 @@ plain HTTP. There the six workflows appear as MCP prompts with the same names.
 
 ### Connect Antigravity
 
-The app ships an Antigravity plugin with the same six commands and the connection to the app. Copy it into
-Antigravity's plugin folder:
+The app ships an Antigravity plugin with the same six commands and the connection to the app. The **Connect
+Antigravity** card on the Connect screen installs it with one button and walks through the rest. To do it by hand,
+copy it into Antigravity's plugin folder:
 
 ```sh
 mkdir -p ~/.gemini/config/plugins
@@ -79,8 +80,8 @@ one of the app's tools, Antigravity asks for permission; allow the `jobtracker` 
 editing, deleting and undoing companies, positions, comments, answers and the profile) works the same as in Claude
 Code.
 
-Antigravity keeps its own copy of the plugin, so after updating JobTracker run the `cp` command again (your token
-and port are kept).
+Antigravity keeps its own copy of the plugin, so after updating JobTracker press **Update the plugin** on the card,
+or run the `cp` command again (your token and port are kept).
 
 ## 3. First run
 
@@ -158,7 +159,8 @@ You need Windows 10 (version 2004) or later on an x64 PC. The app looks and work
   and you do not pick or move any folder. The server indicator is in the title bar.
 - **Connect Claude Code.** Run the commands from the Connect page in PowerShell. The plugin folder is
   `%LOCALAPPDATA%\JobTracker\plugin`, a copy the app keeps up to date at a path that does not change.
-- **Connect Antigravity.** Copy the plugin in PowerShell, then continue as above:
+- **Connect Antigravity.** Use the button on the Connect page, or copy the plugin in PowerShell, then continue as
+  above:
 
   ```powershell
   New-Item -ItemType Directory -Force "$env:USERPROFILE\.gemini\config\plugins" | Out-Null

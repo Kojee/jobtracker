@@ -75,7 +75,7 @@ struct ServerCard: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The current token stops working immediately. Every connected agent (the Claude Code plugin, "
-                + "Claude Desktop, Cursor, any other MCP client) and the Chrome extension must be updated with "
+                + "the Antigravity plugin, Claude Desktop, Cursor, any other MCP client) and the Chrome extension must be updated with "
                 + "the new token. In Claude Code: claude plugin configure jobtracker.")
         }
     }

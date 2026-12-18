@@ -24,12 +24,15 @@ public sealed partial class ConnectViewModel : ObservableObject
     private bool _attached;
     private int _copyGeneration;
 
-    public ConnectViewModel(ICoreClient core, IShell shell, AppInfo info, HttpClient? http = null)
+    /// <param name="home">The user's profile folder, where Antigravity keeps its plugins (tests pass a temp folder).</param>
+    public ConnectViewModel(ICoreClient core, IShell shell, AppInfo info, HttpClient? http = null, string? home = null)
     {
         _core = core;
         _shell = shell;
         _info = info;
         _http = http ?? SharedHttp;
+        _home = home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        AntigravityCommand = new ConnectSnippet("the PowerShell commands", Copy);
 
         MarketplaceAdd = new ConnectSnippet("the marketplace command", Copy);
         PluginInstall = new ConnectSnippet("the install command", Copy);
@@ -153,7 +156,7 @@ public sealed partial class ConnectViewModel : ObservableObject
     }
 
     public const string RegenerateMessage =
-        "The current token stops working immediately. Every connected agent (the Claude Code plugin, Claude Desktop, "
+        "The current token stops working immediately. Every connected agent (the Claude Code plugin, the Antigravity plugin, Claude Desktop, "
         + "Cursor, any other MCP client) and the browser extension must be updated with the new token. "
         + "In Claude Code: claude plugin configure jobtracker.";
 
@@ -299,6 +302,69 @@ public sealed partial class ConnectViewModel : ObservableObject
     public ConnectSnippet McpAddCommand { get; }
 
     [ObservableProperty] public partial bool IsManualExpanded { get; set; }
+
+    // ---- Antigravity
+
+    private readonly string _home;
+
+    private string? AntigravitySource => HasPlugin ? AntigravityPlugin.Source(PluginDirectory) : null;
+
+    /// <summary>Null when this build has no plugin folder.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AntigravityButtonText), nameof(CanInstallAntigravity), nameof(AntigravityStatusText),
+        nameof(HasAntigravityStatus), nameof(AntigravityIsCurrent), nameof(AntigravityNeedsAttention))]
+    [NotifyCanExecuteChangedFor(nameof(InstallAntigravityCommand))]
+    public partial AntigravityPlugin.State? AntigravityState { get; private set; }
+
+    public string AntigravityButtonText => AntigravityState switch
+    {
+        AntigravityPlugin.State.Outdated => "Update the plugin",
+        AntigravityPlugin.State.Current => "Installed",
+        _ => "Install in Antigravity",
+    };
+
+    public bool CanInstallAntigravity => AntigravityState is { } s && s != AntigravityPlugin.State.Current;
+
+    public string AntigravityStatusText => AntigravityState switch
+    {
+        AntigravityPlugin.State.NoAntigravity =>
+            "Antigravity has not run on this PC yet. Install and open it first, or install the plugin now.",
+        AntigravityPlugin.State.Outdated => "An older copy is installed.",
+        AntigravityPlugin.State.Current => @"Up to date in %USERPROFILE%\.gemini\config\plugins\jobtracker",
+        _ => "",
+    };
+
+    public bool HasAntigravityStatus => AntigravityStatusText.Length > 0;
+    public bool AntigravityIsCurrent => AntigravityState == AntigravityPlugin.State.Current;
+    public bool AntigravityNeedsAttention => HasAntigravityStatus && !AntigravityIsCurrent;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAntigravityError))]
+    public partial string AntigravityError { get; private set; } = "";
+
+    public bool HasAntigravityError => AntigravityError.Length > 0;
+
+    /// <summary>The PowerShell way to do what the Install button does.</summary>
+    public ConnectSnippet AntigravityCommand { get; }
+
+    [RelayCommand(CanExecute = nameof(CanInstallAntigravity))]
+    private void InstallAntigravity()
+    {
+        if (AntigravitySource is not { } source) return;
+        try
+        {
+            AntigravityPlugin.Install(source, _home);
+            AntigravityError = "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            AntigravityError = $"Could not copy the plugin: {e.Message}";
+        }
+        RefreshAntigravity();
+    }
+
+    private void RefreshAntigravity() =>
+        AntigravityState = AntigravitySource is { } source ? AntigravityPlugin.Status(source, _home) : null;
 
     // ---- other MCP clients
 
@@ -478,6 +544,9 @@ public sealed partial class ConnectViewModel : ObservableObject
         var marketplace = ConnectSnippets.MarketplaceAddCommand(pluginPath);
         MarketplaceAdd.Set(marketplace, marketplace);
         PluginInstall.Set(ConnectSnippets.PluginInstallCommand, ConnectSnippets.PluginInstallCommand);
+        var antigravity = AntigravityPlugin.InstallCommand(pluginPath);
+        AntigravityCommand.Set(antigravity, antigravity);
+        RefreshAntigravity();
         ManualJson.Set(ConnectSnippets.ClaudeCodeMcpJson(port, shown), ConnectSnippets.ClaudeCodeMcpJson(port, token));
         McpAddCommand.Set(ConnectSnippets.ClaudeMcpAddCommand(port, shown), ConnectSnippets.ClaudeMcpAddCommand(port, token));
 

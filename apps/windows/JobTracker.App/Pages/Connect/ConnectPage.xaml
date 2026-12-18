@@ -499,6 +499,165 @@
                     </StackPanel>
                 </Border>
 
+                <!-- ============ Antigravity ============ -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource SpacingM}">
+                        <TextBlock Text="Connect Antigravity" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock
+                            Style="{StaticResource SecondaryTextBlockStyle}"
+                            TextWrapping="Wrap"
+                            Text="Install the Job Tracker plugin in Antigravity (Gemini): it connects to this server and adds /scan, /match, /skills, /profile, /tailor and /prep." />
+                        <InfoBar
+                            Severity="Warning"
+                            IsClosable="False"
+                            IsOpen="{x:Bind ViewModel.NoPlugin}"
+                            Title="The plugin is not included in this build"
+                            Message="{x:Bind vm:ConnectViewModel.PluginMissingText}" />
+
+                        <!-- Step 1 -->
+                        <Grid ColumnSpacing="{StaticResource SpacingM}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource ConnectStepBadgeStyle}">
+                                <TextBlock Text="1" Style="{StaticResource ConnectStepNumberStyle}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="{StaticResource SpacingS}">
+                                <TextBlock Text="Copy the plugin into Antigravity:" Style="{StaticResource ConnectStepTextStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingM}">
+                                    <Button
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Content="{x:Bind ViewModel.AntigravityButtonText, Mode=OneWay}"
+                                        Command="{x:Bind ViewModel.InstallAntigravityCommand}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingXs}" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.AntigravityIsCurrent, Mode=OneWay}">
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                                        <TextBlock Text="{x:Bind ViewModel.AntigravityStatusText, Mode=OneWay}" Style="{StaticResource CaptionSecondaryTextBlockStyle}" Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        TextWrapping="Wrap"
+                                        Text="{x:Bind ViewModel.AntigravityStatusText, Mode=OneWay}"
+                                        Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                        Visibility="{x:Bind ViewModel.AntigravityNeedsAttention, Mode=OneWay}" />
+                                </StackPanel>
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.AntigravityError, Mode=OneWay}"
+                                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                    Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ViewModel.HasAntigravityError, Mode=OneWay}" />
+                                <Expander Header="Or in PowerShell" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                    <Border Style="{StaticResource ConnectCodeBorderStyle}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                                                <TextBlock Text="{x:Bind ViewModel.AntigravityCommand.Shown, Mode=OneWay}" Style="{StaticResource ConnectCodeTextBlockStyle}" />
+                                            </ScrollViewer>
+                                            <Button
+                                                Grid.Column="1"
+                                                Margin="4"
+                                                VerticalAlignment="Top"
+                                                Style="{StaticResource SubtleIconButtonStyle}"
+                                                Command="{x:Bind ViewModel.AntigravityCommand.CopyCommand}"
+                                                ToolTipService.ToolTip="Copy the commands"
+                                                AutomationProperties.Name="Copy the PowerShell commands for Antigravity">
+                                                <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </Expander>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Step 2 -->
+                        <Grid ColumnSpacing="{StaticResource SpacingM}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource ConnectStepBadgeStyle}">
+                                <TextBlock Text="2" Style="{StaticResource ConnectStepNumberStyle}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="{StaticResource SpacingS}">
+                                <TextBlock
+                                    Text="In Antigravity, open the plugin settings, pick jobtracker and fill in its two fields:"
+                                    Style="{StaticResource ConnectStepTextStyle}" />
+                                <Grid ColumnSpacing="{StaticResource SpacingM}" RowSpacing="{StaticResource SpacingXs}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="{StaticResource ConnectLabelWidth}" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Token" Style="{StaticResource ConnectLabelTextBlockStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.TokenShown, Mode=OneWay}" Style="{StaticResource ConnectValueTextBlockStyle}" />
+                                    <Button
+                                        Grid.Column="2"
+                                        Style="{StaticResource SubtleIconButtonStyle}"
+                                        Command="{x:Bind ViewModel.CopyTokenCommand}"
+                                        ToolTipService.ToolTip="Copy the token"
+                                        AutomationProperties.Name="Copy the token for Antigravity">
+                                        <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                                    </Button>
+                                    <TextBlock Grid.Row="1" Text="Port" Style="{StaticResource ConnectLabelTextBlockStyle}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.PortDisplay, Mode=OneWay}" Style="{StaticResource ConnectValueTextBlockStyle}" />
+                                    <Button
+                                        Grid.Row="1"
+                                        Grid.Column="2"
+                                        Style="{StaticResource SubtleIconButtonStyle}"
+                                        Command="{x:Bind ViewModel.CopyPortCommand}"
+                                        ToolTipService.ToolTip="Copy the port"
+                                        AutomationProperties.Name="Copy the port for Antigravity">
+                                        <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Step 3 -->
+                        <Grid ColumnSpacing="{StaticResource SpacingM}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource ConnectStepBadgeStyle}">
+                                <TextBlock Text="3" Style="{StaticResource ConnectStepNumberStyle}" />
+                            </Border>
+                            <TextBlock
+                                Grid.Column="1"
+                                Text="Turn the plugin on. It stays off until both fields are filled in; if jobtracker is not listed, restart Antigravity."
+                                Style="{StaticResource ConnectStepTextStyle}" />
+                        </Grid>
+
+                        <!-- Step 4 -->
+                        <Grid ColumnSpacing="{StaticResource SpacingM}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource ConnectStepBadgeStyle}">
+                                <TextBlock Text="4" Style="{StaticResource ConnectStepNumberStyle}" />
+                            </Border>
+                            <TextBlock
+                                Grid.Column="1"
+                                Text="Type /scan or any of the other commands. The first time, Antigravity asks whether to allow the jobtracker tools: allow them."
+                                Style="{StaticResource ConnectStepTextStyle}" />
+                        </Grid>
+
+                        <TextBlock
+                            Text="After updating JobTracker, come back here and press Update. The token and port stay in Antigravity's settings."
+                            Style="{StaticResource CaptionSecondaryTextBlockStyle}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
                 <!-- ============ Other MCP clients ============ -->
                 <Border Style="{StaticResource CardBorderStyle}">
                     <StackPanel Spacing="{StaticResource SpacingM}">
