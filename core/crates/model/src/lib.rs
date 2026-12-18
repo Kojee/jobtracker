@@ -102,6 +102,15 @@ impl Db {
         self.conn.lock()
     }
 
+    /// A number that changes whenever the data does: writes through this `Db` (the app, its server, agents) and
+    /// commits by other processes (the `jobtracker` CLI). The apps poll it to refresh what they show. Reads leave it
+    /// alone; a write that is rolled back may still move it.
+    pub fn change_counter(&self) -> Result<u64> {
+        let c = self.conn();
+        let others: i64 = c.query_row("PRAGMA data_version", [], |r| r.get(0)).map_err(storage)?;
+        Ok(c.total_changes().wrapping_add(others.unsigned_abs() << 40))
+    }
+
     /// Run `f` as one transaction: everything it writes through this `Db` commits together or not at all. Other
     /// threads wait until it returns. Nests (savepoints).
     pub fn atomic<T>(&self, f: impl FnOnce() -> Result<T>) -> Result<T> {
@@ -126,6 +135,34 @@ mod soft_delete_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_change_counter_moves_on_writes_from_any_connection() {
+        let path = std::env::temp_dir().join(format!("jobtracker-counter-{}.sqlite3", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let db = Db::open(&path).unwrap();
+        let start = db.change_counter().unwrap();
+        assert_eq!(crate::companies::list(&db).unwrap().len(), 0);
+        assert_eq!(db.change_counter().unwrap(), start, "a read moved it");
+
+        let new = crate::companies::NewCompany {
+            name: "Acme".into(),
+            ..Default::default()
+        };
+        crate::companies::create(&db, &new).unwrap();
+        let after_write = db.change_counter().unwrap();
+        assert_ne!(after_write, start);
+
+        // Another process (the CLI) commits.
+        let other = Connection::open(&path).unwrap();
+        other.execute("UPDATE company SET notes = 'cli'", []).unwrap();
+        drop(other);
+        assert_ne!(db.change_counter().unwrap(), after_write);
+        drop(db);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
 
     #[test]
     fn migrations_apply_and_are_idempotent() {

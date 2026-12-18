@@ -14,8 +14,11 @@ final class CoreClient: CoreProviding {
     private(set) var serverStatus: ServerStatus?
     private(set) var stats: CoreStats?
     var lastError: AppError?
+    private(set) var dataVersion = 0
 
     @ObservationIgnored private var core: Core?
+    @ObservationIgnored private var lastChangeCounter: UInt64?
+    @ObservationIgnored private var watcher: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "net.marcofilippozzi.jobtracker", category: "core")
 
     init(dataDirectory: String = DataDirectory.resolve()) {
@@ -60,6 +63,32 @@ final class CoreClient: CoreProviding {
         } catch {
             log.error("stopping the server failed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Check for changes every `interval` while `isActive()` (the app is in front), so agents' edits show up
+    /// without reopening a page.
+    func watchForChanges(every interval: Duration = .seconds(2), isActive: @escaping @MainActor () -> Bool) {
+        watcher?.cancel()
+        watcher = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard let self, isActive() else { continue }
+                await self.checkForChanges()
+            }
+        }
+    }
+
+    /// Compare the core's change counter with the last one seen; when it moved, bump `dataVersion` and the stats.
+    /// The first call only records the counter. Returns whether the data changed.
+    @discardableResult
+    func checkForChanges() async -> Bool {
+        guard let counter = try? await run({ try $0.changeCounter() }) else { return false }
+        let previous = lastChangeCounter
+        lastChangeCounter = counter
+        guard let previous, previous != counter else { return false }
+        dataVersion += 1
+        await refreshStats()
+        return true
     }
 
     func refreshStats() async {

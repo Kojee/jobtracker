@@ -53,6 +53,7 @@ struct SkillsView: View {
             }
             .navigationTitle("Skills")
             .task(id: includeClosed) { await reload() }
+            .onChange(of: core.dataVersion) { _, _ in Task { await reload() } }
     }
 
     private var isEmptyAnalysis: Bool { summary.map { $0.positionsAnalysed == 0 } ?? false }

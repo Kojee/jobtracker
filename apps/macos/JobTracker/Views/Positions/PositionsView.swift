@@ -62,6 +62,7 @@ struct PositionsView: View {
         }
         .onChange(of: selection) { _, new in if new != nil { showInspector = true } }
         .onChange(of: options) { _, _ in Task { await reload() } }
+        .onChange(of: core.dataVersion) { _, _ in Task { await reload(quiet: true) } }
         .task {
             await reload()
             // Development aid, like DebugLaunchOptions: JOBTRACKER_POSITION=<id> opens that position's drawer.
@@ -161,9 +162,10 @@ struct PositionsView: View {
 
     // MARK: data
 
-    private func reload() async {
-        loading = true
-        defer { loading = false }
+    /// `quiet`: a refresh because the data changed elsewhere, without the loading indicator.
+    private func reload(quiet: Bool = false) async {
+        if !quiet { loading = true }
+        defer { if !quiet { loading = false } }
         do {
             rows = try await core.listPositions(filter: options.filter)
             loadError = nil

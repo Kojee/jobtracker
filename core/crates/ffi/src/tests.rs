@@ -368,6 +368,10 @@ fn every_app_operation_has_an_mcp_tool_or_a_reason() {
     const PHASE_3: &str = "planned: documents, skills, captures and scan history (phase 3)";
     let map: &[(&str, Result<&str, &str>)] = &[
         ("open", Err("opens the data folder; not an operation on data")),
+        (
+            "change_counter",
+            Err("tells the app when to refresh; not an operation on data"),
+        ),
         ("stats_json", Ok("status")),
         ("list_companies", Ok("list_companies")),
         ("create_company", Ok("create_company")),

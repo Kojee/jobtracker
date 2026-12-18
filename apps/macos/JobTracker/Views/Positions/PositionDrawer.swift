@@ -40,6 +40,7 @@ struct PositionDrawer: View {
             }
         }
         .task { await load() }
+        .onChange(of: core.dataVersion) { _, _ in Task { await refresh() } }
         .onDisappear { saveTextFieldsIfDirty() }
         .onChange(of: focus) { old, _ in
             switch old {
@@ -412,6 +413,21 @@ struct PositionDrawer: View {
             let loaded = try await detail
             documents = PositionFormatting.sortedDocuments((try? await docs) ?? [])
             apply(loaded, resetText: true)
+        } catch {
+            state = .failed(AppError(error))
+        }
+    }
+
+    /// The data changed elsewhere (an agent, the extension): show the new state, keeping what the user is typing.
+    /// A position deleted meanwhile shows "Position not found".
+    private func refresh() async {
+        guard state.value != nil else { return }
+        do {
+            async let detail = core.getPosition(id: positionId)
+            async let docs = core.positionDocuments(positionId: positionId)
+            let loaded = try await detail
+            documents = PositionFormatting.sortedDocuments((try? await docs) ?? [])
+            apply(loaded, resetText: false)
         } catch {
             state = .failed(AppError(error))
         }

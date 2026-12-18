@@ -51,7 +51,7 @@ struct ApplicationsView: View {
             }
             .inspectorColumnWidth(min: 360, ideal: 440, max: 640)
         }
-        .task { await reload() }
+        .task(id: core.dataVersion) { await reload() }
     }
 
     private var header: some View {
@@ -119,7 +119,7 @@ struct ApplicationsView: View {
     }
 
     private func reload() async {
-        state = .loading
+        if state.value == nil { state = .loading }
         do {
             let loaded = try await core.applications()
             rows = loaded

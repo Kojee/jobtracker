@@ -135,9 +135,17 @@ public sealed partial class ScansViewModel : ObservableObject
         await LoadCapturesAsync();
     }
 
-    private async Task LoadRunsAsync()
+    /// <summary>The data changed elsewhere (a scan ran, a capture arrived): reload without the loading overlays.</summary>
+    public async Task RefreshAsync()
     {
-        IsLoadingRuns = true;
+        await LoadRunsAsync(quiet: true);
+        await LoadSnapshotsAsync(quiet: true);
+        await LoadCapturesAsync();
+    }
+
+    private async Task LoadRunsAsync(bool quiet = false)
+    {
+        IsLoadingRuns = !quiet;
         var selectedId = SelectedRun?.Id;
         var hadSelection = selectedId is not null || !_runsLoaded;
         try
@@ -176,14 +184,14 @@ public sealed partial class ScansViewModel : ObservableObject
     private bool _suppressSnapshotLoad;
 
     /// <summary>Load the pages for the selected run and status. A newer query wins over an older one still running.</summary>
-    public async Task LoadSnapshotsAsync()
+    public async Task LoadSnapshotsAsync(bool quiet = false)
     {
         // Wait for the runs: the first query should be the latest run's, not every run's.
         if (!_runsLoaded || _suppressSnapshotLoad) return;
         var query = ++_snapshotQuery;
         var runId = SelectedRun?.Id;
         var status = StatusFilter;
-        IsLoadingSnapshots = true;
+        IsLoadingSnapshots = !quiet;
         try
         {
             var rows = await _core.ListSnapshotsAsync(runId, status);

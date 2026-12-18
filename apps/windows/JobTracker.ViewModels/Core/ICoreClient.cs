@@ -30,6 +30,14 @@ public interface ICoreClient : INotifyPropertyChanged
     /// <summary>An error for the global banner. View models set it with <see cref="Report"/> for failures they do not show inline.</summary>
     AppError? LastError { get; set; }
 
+    /// <summary>
+    /// Bumped when the data changed: an agent, the browser extension, the CLI or another window. Pages refresh when
+    /// it moves (<see cref="LiveRefresh.OnDataChanged"/>), keeping unsaved text and the selection.
+    /// </summary>
+    int DataVersion { get; }
+    /// <summary>Compare the core's change counter with the last one seen; bump <see cref="DataVersion"/> and the stats when it moved.</summary>
+    Task<bool> CheckForChangesAsync();
+
     /// <summary>Show an error in the global banner.</summary>
     void Report(Exception error);
     /// <summary>Reload the counters (sidebar badges). Call it after a write that changes them.</summary>

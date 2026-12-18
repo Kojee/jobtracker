@@ -48,7 +48,7 @@ struct CompaniesView: View {
                     .background(SemanticColor.background)
             }
             .navigationTitle("Companies")
-            .task { await reload() }
+            .task(id: core.dataVersion) { await reload() }
             .sheet(item: $sheet) { mode in
                 CompanyEditSheet(mode: mode) { _ in Task { await reload(); await core.refreshStats() } }
             }

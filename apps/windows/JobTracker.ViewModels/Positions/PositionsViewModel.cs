@@ -259,6 +259,13 @@ public sealed partial class PositionsViewModel : ObservableObject
     /// <summary>First load (the page calls it on navigation). Later loads keep selection and filters.</summary>
     public Task LoadAsync() => ReloadAsync();
 
+    /// <summary>The data changed elsewhere: reload the list and the open drawer, keeping the selection and unsaved text.</summary>
+    public async Task RefreshAsync()
+    {
+        await ReloadAsync();
+        await Drawer.RefreshAsync();
+    }
+
     [RelayCommand]
     public async Task ReloadAsync()
     {

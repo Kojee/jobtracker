@@ -20,6 +20,9 @@ protocol CoreProviding: AnyObject {
     var stats: CoreStats? { get }
     /// An error for the global banner. Views set it with `report(_:)` for failures they do not show inline.
     var lastError: AppError? { get set }
+    /// Bumped when the data changed: an agent, the browser extension, the CLI, or another window. Views that show
+    /// data reload when it moves (`.task(id: core.dataVersion)`), keeping unsaved text and the selection.
+    var dataVersion: Int { get }
 
     func refreshStats() async
     func refreshServerStatus() async

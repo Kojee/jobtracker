@@ -28,9 +28,13 @@ public sealed partial class PositionsPage : Page
         SizeChanged += PositionsPage_SizeChanged;
     }
 
+    /// <summary>Refreshes the page while it is shown, when an agent or the extension changes the data.</summary>
+    private IDisposable? _live;
+
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        _live ??= App.Current.Core.OnDataChanged(ViewModel.RefreshAsync);
         await ViewModel.LoadAsync();
         if (e.Parameter is long id)
         {
@@ -47,6 +51,8 @@ public sealed partial class PositionsPage : Page
     protected override async void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        _live?.Dispose();
+        _live = null;
         await ViewModel.Drawer.SaveDirtyAsync();
     }
 

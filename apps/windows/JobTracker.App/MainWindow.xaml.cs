@@ -61,6 +61,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Called once the core is open (or failed to open): show the first page.</summary>
     public void OnCoreReady()
     {
+        WatchForChanges();
         var options = App.Current.Options;
         var page = AppPages.Initial(options.Section, App.Current.Settings.LastPage, App.Current.Core.Stats);
         if (string.Equals(options.Section, "settings", StringComparison.OrdinalIgnoreCase)) NavView.SelectedItem = NavView.SettingsItem;
@@ -91,6 +92,43 @@ public sealed partial class MainWindow : Window
     }
 
     private object? _pendingParameter;
+
+    private bool _isActive = true;
+    private bool _checking;
+
+    /// <summary>
+    /// Every 2 seconds while the window is in front, ask the core whether the data changed (an agent, the extension,
+    /// the CLI); shown pages refresh when it did. Coming back to the window checks at once.
+    /// </summary>
+    private void WatchForChanges()
+    {
+        if (!App.Current.Core.IsReady) return;
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(2);
+        timer.Tick += (_, _) => CheckForChanges();
+        timer.Start();
+        Activated += (_, e) =>
+        {
+            _isActive = e.WindowActivationState != WindowActivationState.Deactivated;
+            if (_isActive) CheckForChanges();
+        };
+        Closed += (_, _) => timer.Stop();
+        CheckForChanges();
+    }
+
+    private async void CheckForChanges()
+    {
+        if (!_isActive || _checking || _closing) return;
+        _checking = true;
+        try
+        {
+            await App.Current.Core.CheckForChangesAsync();
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
 
     private void BuildSidebar()
     {

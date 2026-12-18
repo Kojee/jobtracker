@@ -308,6 +308,37 @@ public sealed partial class PositionDrawerViewModel : ObservableObject
         if (PositionId is { } id) await LoadAsync(id);
     }
 
+    /// <summary>
+    /// The data changed elsewhere: show the shown position's new state, keeping what the user is typing. A position
+    /// deleted meanwhile shows "Position not found".
+    /// </summary>
+    public async Task RefreshAsync()
+    {
+        if (PositionId is not { } id || Detail is null) return;
+        var generation = _generation;
+        try
+        {
+            var detail = await _core.GetPositionAsync(id);
+            List<DocumentRow> documents;
+            try
+            {
+                documents = await _core.PositionDocumentsAsync(id);
+            }
+            catch (AppError)
+            {
+                documents = [];
+            }
+            if (generation != _generation || PositionId != id) return;
+            SetDocuments(documents);
+            Apply(detail, resetText: false);
+        }
+        catch (Exception e)
+        {
+            if (generation != _generation || PositionId != id) return;
+            LoadError = AppError.From(e);
+        }
+    }
+
     /// <summary>Show <paramref name="detail"/>; text fields keep what the user is typing unless <paramref name="resetText"/>.</summary>
     private void Apply(PositionDetail detail, bool resetText)
     {

@@ -17,8 +17,10 @@ public sealed partial class CoreClient : ObservableObject, ICoreClient, IDisposa
     [ObservableProperty] public partial ServerStatus? ServerStatus { get; private set; }
     [ObservableProperty] public partial CoreStats? Stats { get; private set; }
     [ObservableProperty] public partial AppError? LastError { get; set; }
+    [ObservableProperty] public partial int DataVersion { get; private set; }
 
     private Core? _core;
+    private ulong? _lastChangeCounter;
 
     public CoreClient(string dataDirectory)
     {
@@ -83,6 +85,26 @@ public sealed partial class CoreClient : ObservableObject, ICoreClient, IDisposa
     public void Dispose() => Shutdown();
 
     public void Report(Exception error) => LastError = AppError.From(error);
+
+    /// <summary>The first call only records the counter. The app calls it every few seconds while in front.</summary>
+    public async Task<bool> CheckForChangesAsync()
+    {
+        ulong counter;
+        try
+        {
+            counter = await RunAsync(c => c.ChangeCounter());
+        }
+        catch (AppError)
+        {
+            return false;
+        }
+        var previous = _lastChangeCounter;
+        _lastChangeCounter = counter;
+        if (previous is null || previous == counter) return false;
+        DataVersion++;
+        await RefreshStatsAsync();
+        return true;
+    }
 
     public async Task RefreshStatsAsync()
     {

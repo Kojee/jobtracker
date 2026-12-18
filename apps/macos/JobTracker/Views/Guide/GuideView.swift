@@ -46,7 +46,7 @@ struct GuideView: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .navigationTitle("Get started")
-        .task { await reload() }
+        .task(id: core.dataVersion) { await reload() }
         // The steps happen in Terminal and in the agent: look again whenever the user comes back.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await reload() }

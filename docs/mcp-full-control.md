@@ -1,7 +1,7 @@
 # MCP full control: driving the whole app from an agent
 
 Status: in progress, 2026-12-16. Phase 1 is specified here; phases 2 and 3 are outlined at the end.
-Done: soft delete (#8), change log and undo (#9), tools and annotations.
+Done: soft delete (#8), change log and undo (#9), tools and annotations (#10), live refresh.
 
 ## Goal
 
@@ -171,12 +171,16 @@ a malicious job posting.
 
 ### 5. Live refresh in the apps
 
-Add `Core.change_counter() -> u64` to the FFI, returning SQLite's `total_changes()`. The app and its MCP server share one
-connection, so it moves on every write from either. Each app polls it every 2 seconds while its window is active and
-reloads the visible page when it has changed.
+`Core.change_counter() -> u64` combines SQLite's `total_changes()` with `PRAGMA data_version`. The app and its MCP server
+share one connection, so the first moves on every write from either; the second moves when another process (the
+`jobtracker` CLI) commits. Reads move neither. Each app checks it every 2 seconds while its window is in front, and on
+coming back to it. When it moved, the app refreshes the badges and the shown page, without loading spinners and keeping
+the selection.
 
-- Unsaved text is never replaced. If the record changed underneath, show a notice with a Reload button.
-- Writes from the separate `jobtracker` CLI process are not seen until the page is reopened.
+- Unsaved text is never replaced: a field being typed in keeps its text and every other field updates, the rule the
+  drawer and Profile already followed after their own saves. Saving that field later writes the typed text over the
+  agent's value; the change log still has the agent's.
+- A position deleted while its drawer is open shows "Position not found".
 
 ### 6. Tests
 
