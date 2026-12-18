@@ -17,3 +17,5 @@ serde_json = { workspace = true }
 chrono = { workspace = true }
 url = { workspace = true }
 regex = { workspace = true }
+# Re-entrant connection lock (already in the tree through tokio).
+parking_lot = "0.12"

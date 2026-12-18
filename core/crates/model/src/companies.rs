@@ -151,7 +151,10 @@ fn deleted_id_by_name(c: &Connection, name: &str) -> Result<Option<Id>> {
 /// Undelete a company because it was added again: its positions return, except those deleted one by one. The
 /// fields given in `new` replace the old ones.
 fn restore_as(c: &Connection, id: Id, new: &NewCompany) -> Result<Company> {
-    let tx = c.unchecked_transaction().db()?;
+    sql::atomic(c, |tx| restore_as_c(tx, id, new))
+}
+
+fn restore_as_c(tx: &Connection, id: Id, new: &NewCompany) -> Result<Company> {
     tx.execute("UPDATE company SET deleted_at = NULL WHERE id = ?1", [id])
         .db()?;
     let given = |s: &str| (!s.trim().is_empty()).then(|| s.to_string());
@@ -161,9 +164,7 @@ fn restore_as(c: &Connection, id: Id, new: &NewCompany) -> Result<Company> {
         notes: given(&new.notes),
         ..Default::default()
     };
-    let company = update_c(&tx, id, &patch)?;
-    tx.commit().db()?;
-    Ok(company)
+    update_c(tx, id, &patch)
 }
 
 /// Add a company. One deleted earlier under the same name (ignoring case) is restored instead.

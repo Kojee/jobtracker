@@ -171,6 +171,18 @@ pub struct CreateCompanyOutput {
     /// False when a company with this name already existed; it is returned as it was.
     pub created: bool,
     pub company: Company,
+    /// The change to pass to undo_change to revert this one. Absent when nothing changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<Id>,
+}
+
+/// `update_company`: the company row, plus the change that reverts the edit.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateCompanyOutput {
+    #[serde(flatten)]
+    pub company: Company,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<Id>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -512,6 +524,9 @@ pub struct ApplyProfileInput {
 pub struct ApplyProfileOutput {
     pub profile_version: i32,
     pub keys: Vec<String>,
+    /// The change that reverts this one (see `create_company`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<Id>,
 }
 
 // ------------------------------------------------------------------------------------------ docs

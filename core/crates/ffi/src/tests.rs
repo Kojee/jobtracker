@@ -41,8 +41,15 @@ fn companies_crud_with_counts() {
         Err(CoreError::Invalid(_))
     ));
     core.mark_company_checked(c.id).unwrap();
+    let dup = core.create_company("acme".into(), String::new(), String::new());
+    assert!(matches!(dup, Err(CoreError::Invalid(m)) if m.contains("already exists")));
     core.delete_company(c.id).unwrap();
     assert!(matches!(core.delete_company(c.id), Err(CoreError::NotFound(_))));
+    // Adding it again restores it.
+    let back = core
+        .create_company("Acme".into(), String::new(), String::new())
+        .unwrap();
+    assert_eq!(back.id, c.id);
 }
 
 #[test]
