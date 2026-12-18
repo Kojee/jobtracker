@@ -76,6 +76,18 @@ header `Authorization: Bearer <token>`. Example (Cursor `~/.cursor/mcp.json`, an
 }
 ```
 
+### Antigravity
+
+`antigravity/jobtracker/` is a native Antigravity plugin: `plugin.json`, the six skills, and an `mcp_config.json`
+whose `url` and `Authorization` header use `${port}` and `${token}`, declared as `variables` so Antigravity asks for
+them on the plugin's settings page (the plugin starts disabled until they are filled in). Install it by copying the
+folder to `~/.gemini/config/plugins/` (steps in `INSTALL.md`). Antigravity prefixes the server name with the
+plugin's, so its tools show up as `jobtracker_jobtracker/<tool>`.
+
+Its skills are generated from the MCP prompts (`core/crates/mcp/prompts/*.md`), with each `{{argument}}` replaced
+by a pointer to what the user typed. Don't edit them: change the prompt, then run
+`JOBTRACKER_BLESS=1 cargo test -p jobtracker-mcp antigravity`. The test fails when they are stale.
+
 Clients that only speak stdio can use a bridge such as `npx mcp-remote http://127.0.0.1:47831/mcp --header
 "Authorization: Bearer <token>"`.
 

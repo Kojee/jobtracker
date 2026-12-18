@@ -137,9 +137,54 @@ pub fn render(prompt: &Prompt, args: &serde_json::Map<String, serde_json::Value>
     out
 }
 
+/// The prompt as an Antigravity skill, the file under `plugin/antigravity/jobtracker/skills/<name>/SKILL.md`.
+/// Skills take no arguments, so each `{{arg}}` becomes a pointer to what the user typed with the command.
+pub fn antigravity_skill(prompt: &Prompt) -> String {
+    let args: serde_json::Map<String, serde_json::Value> = prompt
+        .arguments
+        .iter()
+        .map(|(name, description, _)| {
+            let hint = description.trim_end_matches('.');
+            let text = format!("whatever the user gave with the request, if anything ({hint})");
+            (name.clone(), serde_json::Value::String(text))
+        })
+        .collect();
+    let quoted = prompt.description.replace('\\', "\\\\").replace('"', "\\\"");
+    format!(
+        "---\nname: {}\ndescription: \"{quoted}\"\n---\n\n<!-- Generated from core/crates/mcp/prompts/{}.md by \
+         `JOBTRACKER_BLESS=1 cargo test -p jobtracker-mcp antigravity`: edit that file, not this one. -->\n{}",
+        prompt.name,
+        prompt.name,
+        render(prompt, &args)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Antigravity plugin's skills are generated from the prompts. `JOBTRACKER_BLESS=1` rewrites them.
+    #[test]
+    fn antigravity_skills_are_generated_from_the_prompts() {
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../plugin/antigravity/jobtracker/skills");
+        let bless = std::env::var_os("JOBTRACKER_BLESS").is_some();
+        for prompt in prompts() {
+            let path = dir.join(prompt.name).join("SKILL.md");
+            let want = antigravity_skill(&prompt);
+            assert!(!want.contains("{{"), "{}: placeholder left", prompt.name);
+            if bless {
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(&path, &want).unwrap();
+            }
+            let have = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
+            assert!(
+                have == want,
+                "{} is stale: run JOBTRACKER_BLESS=1 cargo test -p jobtracker-mcp antigravity",
+                path.display()
+            );
+        }
+    }
 
     #[test]
     fn embedded_prompts_declare_their_file_names() {

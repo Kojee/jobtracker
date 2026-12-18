@@ -24,6 +24,7 @@ struct ConnectView: View {
                 }
                 ServerCard(status: status, onChange: { latest = $0 }, revealToken: $revealToken)
                 ClaudeCodeCard(values: ConnectValues(status), revealToken: revealToken)
+                AntigravityCard(values: ConnectValues(status), revealToken: revealToken)
                 MCPClientsCard(values: ConnectValues(status), revealToken: revealToken)
                 ExtensionCard(values: ConnectValues(status), revealToken: revealToken)
                 DataCard()

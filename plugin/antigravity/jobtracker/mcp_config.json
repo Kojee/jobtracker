@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "jobtracker": {
+      "url": "http://127.0.0.1:${port}/mcp",
+      "headers": { "Authorization": "Bearer ${token}" },
+      "variables": [
+        {
+          "name": "token",
+          "title": "Job Tracker token",
+          "description": "The token shown in the Job Tracker app, under Connect your agent."
+        },
+        {
+          "name": "port",
+          "title": "Job Tracker port",
+          "description": "The port shown on the same screen: 47831 unless you changed it."
+        }
+      ]
+    }
+  }
+}

@@ -115,6 +115,106 @@ struct ClaudeCodeCard: View {
     }
 }
 
+// MARK: - Antigravity
+
+struct AntigravityCard: View {
+    let values: ConnectValues
+    let revealToken: Bool
+    var pluginURL: URL? = BundledFolder.plugin.resolve()
+
+    @State private var status: AntigravityPlugin.Status?
+    @State private var installError: String?
+
+    private var source: URL? { AntigravityPlugin.source(pluginURL: pluginURL) }
+
+    var body: some View {
+        ConnectCard(title: "Connect Antigravity", systemImage: "sparkles",
+                    subtitle: "Install the Job Tracker plugin in Antigravity (Gemini): it connects to this server and "
+                        + "adds /scan, /match, /skills, /profile, /tailor and /prep.") {
+            if let source {
+                ConnectStep(number: 1, title: "Copy the plugin into Antigravity:") {
+                    HStack(spacing: Spacing.m) {
+                        Button(buttonTitle) { install(source) }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(status == .current)
+                        statusLabel
+                    }
+                    if let installError {
+                        Text(installError).font(TypeScale.caption).foregroundStyle(SemanticColor.negative)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    DisclosureGroup("Or in Terminal") {
+                        CodeBlock(code: ConnectSnippets.antigravityInstallCommand(
+                            pluginPath: pluginURL?.path ?? "/path/to/plugin"))
+                            .padding(.top, Spacing.xs)
+                    }
+                    .font(TypeScale.caption)
+                }
+            } else {
+                BundledFolderRow(folder: .plugin, url: nil)
+            }
+            ConnectStep(number: 2, title: "In Antigravity, open the plugin settings, pick jobtracker and fill in its "
+                + "two fields:") {
+                VStack(alignment: .leading, spacing: Spacing.s) {
+                    CopyableRow(label: "Token", value: values.token,
+                                display: revealToken ? values.token : values.maskedToken)
+                    CopyableRow(label: "Port", value: String(values.port))
+                }
+            }
+            ConnectStep(number: 3, title: "Turn the plugin on. It stays off until both fields are filled in; if "
+                + "jobtracker is not listed, restart Antigravity.")
+            ConnectStep(number: 4, title: "Type /scan or any of the other commands. The first time, Antigravity asks "
+                + "whether to allow the jobtracker tools: allow them.")
+            Text("After updating JobTracker, come back here and press Update. The token and port stay in "
+                + "Antigravity's settings.")
+                .font(TypeScale.caption)
+                .foregroundStyle(SemanticColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .task { refresh() }
+    }
+
+    private var buttonTitle: String {
+        switch status {
+        case .outdated: "Update the plugin"
+        case .current: "Installed"
+        default: "Install in Antigravity"
+        }
+    }
+
+    @ViewBuilder private var statusLabel: some View {
+        switch status {
+        case .noAntigravity:
+            Label("Antigravity has not run on this Mac yet. Install and open it first, or install the plugin now.",
+                  systemImage: "info.circle")
+                .font(TypeScale.caption).foregroundStyle(SemanticColor.textSecondary)
+        case .outdated:
+            Label("An older copy is installed.", systemImage: "arrow.triangle.2.circlepath")
+                .font(TypeScale.caption).foregroundStyle(SemanticColor.warning)
+        case .current:
+            Label("Up to date in ~/.gemini/config/plugins/jobtracker", systemImage: "checkmark.circle.fill")
+                .font(TypeScale.caption).foregroundStyle(SemanticColor.positive)
+        case .notInstalled, nil:
+            EmptyView()
+        }
+    }
+
+    private func refresh() {
+        guard let source else { return }
+        status = AntigravityPlugin.status(source: source)
+    }
+
+    private func install(_ source: URL) {
+        do {
+            try AntigravityPlugin.install(source: source)
+            installError = nil
+        } catch {
+            installError = "Could not copy the plugin: \(error.localizedDescription)"
+        }
+        refresh()
+    }
+}
+
 // MARK: - Other MCP clients
 
 struct MCPClientsCard: View {
@@ -217,6 +317,7 @@ struct ExtensionCard: View {
     ScrollView {
         VStack(spacing: Spacing.l) {
             ClaudeCodeCard(values: ConnectValues(Fixtures.serverStatus), revealToken: false)
+            AntigravityCard(values: ConnectValues(Fixtures.serverStatus), revealToken: false)
             MCPClientsCard(values: ConnectValues(Fixtures.serverStatus), revealToken: false)
             ExtensionCard(values: ConnectValues(Fixtures.serverStatus), revealToken: false)
         }

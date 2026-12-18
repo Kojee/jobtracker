@@ -1,0 +1,5 @@
+{
+  "name": "jobtracker",
+  "author": { "name": "Marco Filippozzi" },
+  "description": "Skills for the Job Tracker desktop app (/scan, /match, /skills, /profile, /tailor, /prep) and the connection to its local MCP server."
+}
