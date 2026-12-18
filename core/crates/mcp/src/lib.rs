@@ -17,6 +17,7 @@ pub mod docs_tools;
 pub mod match_tools;
 pub mod ops;
 pub mod prompts;
+pub mod records;
 pub mod scan;
 
 /// Shared handle every tool receives.
@@ -79,6 +80,29 @@ pub struct Tool {
     pub description: &'static str,
     pub input_schema: Value,
     pub handler: Handler,
+    pub hints: Hints,
+}
+
+/// MCP tool annotations: hints a client may use to decide whether to ask the user first. They enforce nothing;
+/// the change log (`undo_change`) is what protects the data.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Hints {
+    /// Changes nothing.
+    pub read_only: bool,
+    /// May delete or overwrite. `None`: unspecified (MCP clients then assume it may).
+    pub destructive: Option<bool>,
+}
+
+impl Tool {
+    pub fn read_only(mut self) -> Self {
+        self.hints.read_only = true;
+        self
+    }
+
+    pub fn destructive(mut self, destructive: bool) -> Self {
+        self.hints.destructive = Some(destructive);
+        self
+    }
 }
 
 /// Build a `Tool` from a typed function. Input JSON is deserialised into `I` (missing object → `{}`), the
@@ -104,6 +128,7 @@ where
         description,
         input_schema,
         handler,
+        hints: Hints::default(),
     }
 }
 
@@ -112,6 +137,7 @@ pub fn tools() -> Vec<Tool> {
     let mut all = scan::tools();
     all.extend(match_tools::tools());
     all.extend(docs_tools::tools());
+    all.extend(records::tools());
     all
 }
 
@@ -159,6 +185,19 @@ pub const TOOL_NAMES: &[&str] = &[
     "compile_latex",
     "export_prep",
     "apply_prep",
+    "list_companies",
+    "list_positions",
+    "get_position",
+    "create_position",
+    "update_positions",
+    "add_comment",
+    "update_comment",
+    "list_answers",
+    "save_answer",
+    "update_profile",
+    "delete_item",
+    "list_changes",
+    "undo_change",
 ];
 
 pub const PROMPT_NAMES: &[&str] = &["scan", "match", "skills", "profile", "tailor", "prep"];

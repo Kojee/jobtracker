@@ -107,6 +107,7 @@ fn echo_tool() -> mcp::Tool {
         description: "Echo the input back",
         input_schema: json!({ "type": "object", "properties": { "fail": { "type": "boolean" } } }),
         handler,
+        hints: mcp::Hints::default(),
     }
 }
 

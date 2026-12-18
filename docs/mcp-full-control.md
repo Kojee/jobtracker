@@ -1,7 +1,7 @@
 # MCP full control: driving the whole app from an agent
 
 Status: in progress, 2026-12-16. Phase 1 is specified here; phases 2 and 3 are outlined at the end.
-Done: soft delete (#8), change log and undo.
+Done: soft delete (#8), change log and undo (#9), tools and annotations.
 
 ## Goal
 

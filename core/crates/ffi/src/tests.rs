@@ -360,3 +360,98 @@ fn import_django_rejects_missing_folder() {
         Err(CoreError::Failed(_))
     ));
 }
+
+/// Everything the app can do, an agent can do: each method the app calls maps to an MCP tool, or to the reason
+/// it has none (docs/mcp-full-control.md). A new `Core` method fails this test until it is listed.
+#[test]
+fn every_app_operation_has_an_mcp_tool_or_a_reason() {
+    const PHASE_3: &str = "planned: documents, skills, captures and scan history (phase 3)";
+    let map: &[(&str, Result<&str, &str>)] = &[
+        ("open", Err("opens the data folder; not an operation on data")),
+        ("stats_json", Ok("status")),
+        ("list_companies", Ok("list_companies")),
+        ("create_company", Ok("create_company")),
+        ("update_company", Ok("update_company")),
+        ("delete_company", Ok("delete_item")),
+        ("mark_company_checked", Ok("update_company")),
+        ("list_positions", Ok("list_positions")),
+        ("count_positions", Ok("list_positions")),
+        ("get_position", Ok("get_position")),
+        ("create_position", Ok("create_position")),
+        ("update_position", Ok("update_positions")),
+        ("delete_position", Ok("delete_item")),
+        ("add_comment", Ok("add_comment")),
+        ("delete_comment", Ok("delete_item")),
+        ("apply_queue", Ok("list_positions")),
+        ("applications", Ok("list_positions")),
+        ("profile", Ok("export_profile")),
+        ("update_profile", Ok("update_profile")),
+        ("upload_cv", Err(PHASE_3)),
+        ("list_answers", Ok("list_answers")),
+        ("save_answer", Ok("save_answer")),
+        ("delete_answer", Ok("delete_item")),
+        ("base_cv", Err(PHASE_3)),
+        ("get_document", Err(PHASE_3)),
+        ("position_documents", Ok("get_position")),
+        ("create_position_document", Err(PHASE_3)),
+        ("save_document", Err(PHASE_3)),
+        ("compile_document", Err(PHASE_3)),
+        ("list_revisions", Err(PHASE_3)),
+        ("revision_source", Err(PHASE_3)),
+        ("restore_revision", Err(PHASE_3)),
+        ("delete_document", Err(PHASE_3)),
+        ("skills", Ok("list_skills")),
+        ("set_skill_level", Err(PHASE_3)),
+        ("list_scan_runs", Err(PHASE_3)),
+        ("list_snapshots", Err(PHASE_3)),
+        ("list_captures", Ok("list_captures")),
+        ("delete_capture", Err(PHASE_3)),
+        (
+            "server_status",
+            Err("server settings: an agent would cut its own connection"),
+        ),
+        (
+            "start_server",
+            Err("server settings: an agent would cut its own connection"),
+        ),
+        (
+            "stop_server",
+            Err("server settings: an agent would cut its own connection"),
+        ),
+        (
+            "regenerate_token",
+            Err("server settings: an agent would cut its own connection"),
+        ),
+        (
+            "set_server_port",
+            Err("server settings: an agent would cut its own connection"),
+        ),
+        (
+            "import_django",
+            Err("one-time import of the old app's data, from the app or the CLI"),
+        ),
+    ];
+    // A Windows checkout has CRLF line endings.
+    let source = include_str!("lib.rs").replace("\r\n", "\n");
+    let start = source.find("#[uniffi::export]\nimpl Core {").expect("exported impl");
+    let block = &source[start..];
+    let end = block.find("\n}\n").expect("end of impl");
+    let methods: Vec<&str> = block[..end]
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("pub fn "))
+        .map(|l| &l[..l.find('(').expect("signature")])
+        .collect();
+    assert!(methods.len() > 30, "found only {methods:?}");
+    for m in &methods {
+        assert!(
+            map.iter().any(|(name, _)| name == m),
+            "Core::{m} has no MCP tool and no reason listed here"
+        );
+    }
+    for (name, tool) in map {
+        assert!(methods.contains(name), "{name} is listed but is not a Core method");
+        if let Ok(tool) = tool {
+            assert!(mcp::TOOL_NAMES.contains(tool), "{name}: no tool {tool}");
+        }
+    }
+}
