@@ -30,7 +30,8 @@ types ──► model ──► docs ──► mcp ──► server ──► ff
 2. **Port, do not redesign.** The Python file named in your brief is the specification. Match its behaviour,
    including quirks the tests in `backend/tracker/tests.py` pin down. Improve only what the brief asks for.
 3. **Tests pass in isolation**: `cargo test -p jobtracker-<crate>`. Adapter and scrape tests must run offline
-   against `core/fixtures/` through `types::fixtures::FixtureClient` (enable feature `test-support` in dev-deps).
+   against `core/fixtures/` through `types::fixtures::FixtureClient` (enable feature `test-support` in dev-deps),
+   and start with `types::skip_without_fixtures!()`: the fixtures are not in the repository.
 4. **No new workspace dependencies without saying so.** Add a crate to your own `Cargo.toml` if you must; list it
    in your report. Prefer what is already in `[workspace.dependencies]`.
 5. **Errors**: return `types::Error`, pick the specific variant. Never `panic!`/`unwrap` on data from the network
@@ -48,7 +49,9 @@ types ──► model ──► docs ──► mcp ──► server ──► ff
 
 ## Fixtures
 
-`core/fixtures/<adapter>/<company>/` as documented in `core/fixtures/README.md`. `FixtureClient` serves each
+`core/fixtures/<adapter>/<company>/` as documented in `core/crates/types/src/fixtures.rs`. They are copies of real
+companies' careers pages, so they stay on the machine that recorded them (`tools/record_fixtures.py`) and are
+git-ignored; tests that replay them skip when the folder is missing. `FixtureClient` serves each
 recorded request once, matching on method + exact URL (+ payload for POST). If your port builds a URL with
 parameters in a different order than Python did, normalise your query building to match the recorded URL rather
 than editing the fixture.

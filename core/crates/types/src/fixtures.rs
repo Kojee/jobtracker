@@ -187,6 +187,24 @@ pub fn fixture_dirs(adapter: &str) -> Vec<PathBuf> {
     dirs
 }
 
+/// Whether the recorded fixtures are on this machine. They are copies of real companies' careers pages, so they are
+/// not in the repository (`core/fixtures/` is git-ignored): CI runs without them, and the tests that replay them
+/// skip. Record them again with `tools/record_fixtures.py`.
+pub fn recorded() -> bool {
+    fixtures_root().is_dir()
+}
+
+/// Return from the calling test when `core/fixtures/` is missing, saying so.
+#[macro_export]
+macro_rules! skip_without_fixtures {
+    () => {
+        if !$crate::fixtures::recorded() {
+            eprintln!("skipped: the recorded fixtures (core/fixtures/) are not on this machine");
+            return;
+        }
+    };
+}
+
 pub fn fixtures_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures")
 }

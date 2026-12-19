@@ -34,6 +34,7 @@ fn dump(name: &str, text: &str) {
 
 #[test]
 fn html_to_text_matches_python_on_single_page_fixtures() {
+    types::skip_without_fixtures!();
     let mut checked = 0;
     let mut failures = Vec::new();
     for dir in fixture_dirs("html") {
@@ -120,6 +121,7 @@ fn is_thin_note(n: &str) -> bool {
 
 #[test]
 fn fetch_company_listing_reproduces_recorded_results() {
+    types::skip_without_fixtures!();
     let ctx = FetchContext::default();
     let mut failures = Vec::new();
     let mut checked = 0;

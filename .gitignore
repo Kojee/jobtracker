@@ -6,8 +6,9 @@
 /apps/windows/**/obj/
 /data/
 .DS_Store
-/core/fixtures/_record.log
-/core/fixtures/_summary.json
+# Recorded careers pages of real companies (tools/record_fixtures.py): kept on the machine that recorded them, never
+# published. The tests that replay them skip without them (types::fixtures::recorded).
+/core/fixtures/
 # macOS app: generated project, build output, Rust core artefacts (apps/macos/scripts/build-core.sh)
 /apps/macos/JobTracker.xcodeproj/
 /apps/macos/Core/JobTrackerCore.xcframework/

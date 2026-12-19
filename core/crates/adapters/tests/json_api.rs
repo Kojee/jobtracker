@@ -133,36 +133,43 @@ fn replay(name: &str, expect_dirs: usize) -> usize {
 
 #[test]
 fn ashby_fixtures() {
+    types::skip_without_fixtures!();
     replay("ashby", 39);
 }
 
 #[test]
 fn greenhouse_fixtures() {
+    types::skip_without_fixtures!();
     replay("greenhouse", 37);
 }
 
 #[test]
 fn lever_fixtures() {
+    types::skip_without_fixtures!();
     replay("lever", 5);
 }
 
 #[test]
 fn workable_fixtures() {
+    types::skip_without_fixtures!();
     replay("workable", 3);
 }
 
 #[test]
 fn deel_fixtures() {
+    types::skip_without_fixtures!();
     replay("deel", 2);
 }
 
 #[test]
 fn gem_fixtures() {
+    types::skip_without_fixtures!();
     replay("gem", 1);
 }
 
 #[test]
 fn deel_and_gem_listings_carry_dates_and_descriptions() {
+    types::skip_without_fixtures!();
     for name in ["deel", "gem"] {
         for dir in fixture_dirs(name) {
             let want = expected(&dir);

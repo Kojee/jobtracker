@@ -13,3 +13,7 @@ packages: `CONTRACTS.md`.
 cargo test --workspace                 # core
 cargo run -p jobtracker-cli -- --help  # headless CLI
 ```
+
+## License
+
+MIT: see [LICENSE](LICENSE).

@@ -58,7 +58,7 @@ fn base_cv_and_cover_letter_through_the_service() {
         let ts = chrono::Utc::now().to_rfc3339();
         c.execute(
             "INSERT INTO profile (id, cv_file, cv_text, data, updated_at) VALUES (1, 'cv/base.tex', ?1, ?2, ?3)",
-            rusqlite::params![BASE_CV, r#"{"name": "Marco Filippozzi", "location": "Zürich"}"#, ts],
+            rusqlite::params![BASE_CV, r#"{"name": "Alex Rivera", "location": "Lisbon"}"#, ts],
         )?;
         c.execute("INSERT INTO company (name, created_at) VALUES ('Acme & Co', ?1)", [&ts])?;
         c.execute(
@@ -82,7 +82,7 @@ fn base_cv_and_cover_letter_through_the_service() {
     let letter = docs
         .save_cover_letter(
             1,
-            "Dear hiring team,\n\nI am applying for the role & would love to talk.\nBest, 100% sure.\n\nMarco",
+            "Dear hiring team,\n\nI am applying for the role & would love to talk.\nBest, 100% sure.\n\nAlex",
             "test",
         )
         .expect("cover letter");

@@ -39,6 +39,7 @@ const CAREERS_HTML: &str = "<html><body><h1>Careers at Acme</h1><p>We are hiring
 
 #[test]
 fn scan_ashby_company_upserts_positions_with_an_auto_snapshot() {
+    types::skip_without_fixtures!();
     let tmp = tempfile::tempdir().expect("tmp");
     let dir = fixtures_root().join("ashby/dust");
     let fixture = FixtureClient::open(&dir).expect("fixture");

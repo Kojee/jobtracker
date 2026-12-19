@@ -112,6 +112,7 @@ fn run_all(
 
 #[test]
 fn workday_fixtures() {
+    types::skip_without_fixtures!();
     assert_eq!(
         run_all("workday", |h, c, x| adapters::workday::Workday.fetch(h, c, x)),
         7
@@ -120,6 +121,7 @@ fn workday_fixtures() {
 
 #[test]
 fn oracle_hcm_fixtures() {
+    types::skip_without_fixtures!();
     assert_eq!(
         run_all("oracle_hcm", |h, c, x| adapters::oracle_hcm::OracleHcm.fetch(h, c, x)),
         2
@@ -128,11 +130,13 @@ fn oracle_hcm_fixtures() {
 
 #[test]
 fn amazon_fixtures() {
+    types::skip_without_fixtures!();
     assert_eq!(run_all("amazon", |h, c, x| adapters::amazon::Amazon.fetch(h, c, x)), 1);
 }
 
 #[test]
 fn eightfold_pcsx_fixtures() {
+    types::skip_without_fixtures!();
     let n = run_all("eightfold_pcsx", |h, c, x| {
         EightfoldPcsx.fetch_with_delay(h, c, x, Duration::ZERO)
     });
@@ -145,6 +149,7 @@ fn eightfold_pcsx_fixtures() {
 /// the careers-page GET unconsumed.
 #[test]
 fn eightfold_fixtures() {
+    types::skip_without_fixtures!();
     let dirs = fixture_dirs("eightfold");
     assert_eq!(dirs.len(), 1);
     for dir in &dirs {

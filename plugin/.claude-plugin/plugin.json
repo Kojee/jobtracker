@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Skills for the Job Tracker desktop app (/scan, /match, /skills, /profile, /tailor, /prep) and the connection to its local MCP server.",
   "author": { "name": "Marco Filippozzi" },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "keywords": ["jobs", "job-search", "cv", "latex", "mcp"],
   "userConfig": {
     "token": {

@@ -76,30 +76,36 @@ fn check(adapter: &dyn Adapter, expected_dirs: usize) {
 
 #[test]
 fn reply() {
+    types::skip_without_fixtures!();
     check(&adapters::reply::Reply, 1);
 }
 
 #[test]
 fn generali() {
+    types::skip_without_fixtures!();
     check(&adapters::generali::Generali, 1);
 }
 
 #[test]
 fn allibo() {
+    types::skip_without_fixtures!();
     check(&adapters::allibo::Allibo, 1);
 }
 
 #[test]
 fn intervieweb() {
+    types::skip_without_fixtures!();
     check(&adapters::intervieweb::Intervieweb, 2);
 }
 
 #[test]
 fn bendingspoons() {
+    types::skip_without_fixtures!();
     check(&adapters::bendingspoons::BendingSpoons, 1);
 }
 
 #[test]
 fn sf_unify() {
+    types::skip_without_fixtures!();
     check(&adapters::sf_unify::SfUnify, 1);
 }
