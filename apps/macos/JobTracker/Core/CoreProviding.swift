@@ -76,6 +76,14 @@ protocol CoreProviding: AnyObject {
 
     // -- scans and captures
     func listScanRuns(limit: UInt32) async throws -> [ScanRunRow]
+    /// Start a background scan (every scannable company); a scan already going comes back instead.
+    func startScan() async throws -> StartedRun
+    /// Start downloading missing job descriptions in the background.
+    func startFetchDetails() async throws -> StartedRun
+    /// Scans and description fetches still going.
+    func activeRuns() async throws -> [RunRow]
+    /// Ask a running run to stop after the pages in flight.
+    func cancelRun(id: Int64) async throws -> RunRow
     func listSnapshots(runId: Int64?, status: String?) async throws -> [SnapshotRow]
     func listCaptures(status: String?) async throws -> [CaptureRow]
     func deleteCapture(id: Int64) async throws

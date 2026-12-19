@@ -406,7 +406,11 @@ fn every_app_operation_has_an_mcp_tool_or_a_reason() {
         ("delete_document", Err(PHASE_3)),
         ("skills", Ok("list_skills")),
         ("set_skill_level", Err(PHASE_3)),
-        ("list_scan_runs", Err(PHASE_3)),
+        ("list_scan_runs", Ok("list_runs")),
+        ("start_scan", Ok("start_scan")),
+        ("start_fetch_details", Ok("start_fetch_details")),
+        ("active_runs", Ok("list_runs")),
+        ("cancel_run", Ok("cancel_run")),
         ("list_snapshots", Err(PHASE_3)),
         ("list_captures", Ok("list_captures")),
         ("delete_capture", Err(PHASE_3)),
@@ -458,4 +462,37 @@ fn every_app_operation_has_an_mcp_tool_or_a_reason() {
             assert!(mcp::TOOL_NAMES.contains(tool), "{name}: no tool {tool}");
         }
     }
+}
+
+#[test]
+fn scans_start_in_the_background_and_report_progress() {
+    let (_d, core) = open_core();
+    // A closed local port: the fetch fails at once, offline.
+    core.create_company("Closed".into(), "http://127.0.0.1:9/jobs".into(), String::new())
+        .unwrap();
+    let started = core.start_scan(vec![], false).unwrap();
+    assert!(!started.already_running);
+    assert_eq!((started.run.kind.as_str(), started.run.total), ("scan", 1));
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !core.active_runs().unwrap().is_empty() {
+        assert!(std::time::Instant::now() < deadline, "the scan did not end");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let runs = core.list_scan_runs(10).unwrap();
+    assert_eq!(runs.len(), 1);
+    let run = &runs[0];
+    assert_eq!((run.id, run.status.as_str()), (started.run.id, "finished"));
+    assert_eq!((run.total, run.done, run.failed), (1, 1, 1));
+    assert!(run.finished_at.is_some());
+    assert!(run.summary_json.contains("\"errors\":1"), "{}", run.summary_json);
+    // Stopping an ended run changes nothing.
+    let same = core.cancel_run(run.id).unwrap();
+    assert_eq!((same.status.as_str(), same.cancel_requested), ("finished", false));
+
+    // Nothing to download: the description fetch ends at once, and is not a scan run.
+    let details = core.start_fetch_details(false, 50).unwrap();
+    assert_eq!((details.run.kind.as_str(), details.run.total), ("details", 0));
+    assert_eq!(core.list_scan_runs(10).unwrap().len(), 1);
+    assert!(matches!(core.cancel_run(9999), Err(CoreError::NotFound(_))));
 }

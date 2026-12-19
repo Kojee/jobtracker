@@ -28,12 +28,35 @@ final class SourcesTests: XCTestCase {
     func testRunRowSummaryAndDuration() {
         let run = ScanRunRow(id: 1, startedAt: "2026-11-03T07:00:00.000000Z",
                              finishedAt: "2026-11-03T07:04:31.500000Z",
-                             summaryJson: #"{"companies":2,"new_positions_auto":1}"#)
+                             summaryJson: #"{"companies":2,"new_positions_auto":1}"#,
+                             status: "finished", total: 2, done: 2, failed: 0, error: "")
         XCTAssertEqual(run.summary.companies, 2)
         XCTAssertEqual(run.summary.newPositionsAuto, 1)
         XCTAssertNotNil(run.durationText)
-        let running = ScanRunRow(id: 2, startedAt: "2026-11-03T07:00:00Z", finishedAt: nil, summaryJson: "{}")
+        let running = ScanRunRow(id: 2, startedAt: "2026-11-03T07:00:00Z", finishedAt: nil, summaryJson: "{}",
+                                 status: "running", total: 5, done: 1, failed: 0, error: "")
         XCTAssertNil(running.durationText)
+    }
+
+    func testRunDisplay() {
+        var run = RunRow(id: 3, kind: "scan", status: "running", total: 84, done: 31, failed: 1,
+                         startedAt: "2026-11-04T07:00:00Z", finishedAt: nil, cancelRequested: false, error: "",
+                         summaryJson: "{}")
+        XCTAssertEqual(RunDisplay.title(run), "Scanning careers pages: 31 of 84")
+        XCTAssertEqual(RunDisplay.fraction(run) ?? -1, 31.0 / 84.0, accuracy: 0.0001)
+        XCTAssertEqual(RunDisplay.detail(run), "1 page failed")
+        run.cancelRequested = true
+        XCTAssertEqual(RunDisplay.title(run), "Scanning careers pages: 31 of 84 · stopping")
+        run.kind = "details"
+        run.failed = 2
+        run.total = 0
+        XCTAssertEqual(RunDisplay.title(run), "Fetching descriptions · stopping")
+        XCTAssertNil(RunDisplay.fraction(run))
+        XCTAssertEqual(RunDisplay.detail(run), "2 downloads failed")
+        XCTAssertEqual(RunDisplay.badge("interrupted")?.label, "Interrupted")
+        XCTAssertEqual(RunDisplay.badge("cancelled")?.label, "Stopped")
+        XCTAssertNil(RunDisplay.badge("finished"))
+        XCTAssertFalse(RunDisplay.badgeHelp("running").isEmpty)
     }
 
     func testSnapshotStatusesHaveLabels() {

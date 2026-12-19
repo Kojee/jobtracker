@@ -98,6 +98,14 @@ public interface ICoreClient : INotifyPropertyChanged
 
     // -- scans and captures
     Task<List<ScanRunRow>> ListScanRunsAsync(uint limit);
+    /// <summary>Start a background scan of every scannable company; a scan already going comes back instead.</summary>
+    Task<StartedRun> StartScanAsync();
+    /// <summary>Start downloading missing job descriptions in the background.</summary>
+    Task<StartedRun> StartFetchDetailsAsync();
+    /// <summary>Scans and description fetches still going, newest first.</summary>
+    Task<List<RunRow>> ActiveRunsAsync();
+    /// <summary>Ask a running run to stop after the pages in flight.</summary>
+    Task<RunRow> CancelRunAsync(long id);
     Task<List<SnapshotRow>> ListSnapshotsAsync(long? runId = null, string? status = null);
     Task<List<CaptureRow>> ListCapturesAsync(string? status = null);
     Task DeleteCaptureAsync(long id);

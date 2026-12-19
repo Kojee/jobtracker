@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Scan runs, what each run did per company, and pending browser captures (ScansView.vue). Scans run from the agent
-/// (`/scan`); this page only shows their results.
+/// Scan runs, what each run did per company, and pending browser captures (ScansView.vue). "Scan now" and "Fetch
+/// descriptions" start background runs (the same ones an agent's /scan starts); their progress shows above the runs.
+/// Pages that are not standard job boards still wait for the agent's /scan to read them.
 struct ScansView: View {
     @Environment(\.core) private var core
 
@@ -10,6 +11,10 @@ struct ScansView: View {
     /// A `SnapshotStatus` value, or nil for every status. "needs_review" by default: those pages wait for the agent.
     @State private var statusFilter: String? = "needs_review"
     @State private var snapshots: LoadState<[SnapshotRow]> = .idle
+    /// Scans and description fetches still going.
+    @State private var active: [RunRow] = []
+    @State private var starting = false
+    @State private var actionError: AppError?
 
     private struct SnapshotQuery: Equatable {
         var runId: Int64?
@@ -28,6 +33,12 @@ struct ScansView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     header
+                    ForEach(active, id: \.id) { run in
+                        ActiveRunBanner(run: run) { Task { await cancel(run) } }
+                    }
+                    if let error = actionError {
+                        ErrorBanner(error: error, onDismiss: { actionError = nil })
+                    }
                     if let error = runs.error {
                         ErrorBanner(error: error, onRetry: { Task { await loadRuns() } })
                     }
@@ -61,8 +72,9 @@ struct ScansView: View {
     private var content: some View {
         if runs.value != nil && runList.isEmpty {
             EmptyState(title: "No scans yet", systemImage: "arrow.triangle.2.circlepath",
-                       message: "Type /scan in your agent to fetch every careers page. Its runs, and the pages it "
-                           + "could not parse automatically, show up here.")
+                       message: "Scan now fetches every careers page, or type /scan in your agent. Runs, and the "
+                           + "pages that could not be parsed automatically, show up here.",
+                       actionTitle: isScanning ? nil : "Scan now") { Task { await start(.scan) } }
         } else {
             HStack(alignment: .top, spacing: Spacing.l) {
                 runsColumn
@@ -73,11 +85,56 @@ struct ScansView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text("Scans").font(TypeScale.pageTitle)
-            Text("Type /scan in your agent to fetch every careers page; it reads the pages that are not standard job "
-                 + "boards and marks the sites it cannot read. Then /match scores anything new.")
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+                Text("Scans").font(TypeScale.pageTitle)
+                Spacer(minLength: 0)
+                scanButtons
+            }
+            Text("Scan now fetches every careers page; job boards are read automatically. Pages that are not "
+                 + "standard job boards wait for /scan in your agent, which reads them and marks the sites it "
+                 + "cannot read. Then /match scores anything new.")
                 .font(TypeScale.secondary)
                 .foregroundStyle(SemanticColor.textSecondary)
+        }
+    }
+
+    @ViewBuilder
+    private var scanButtons: some View {
+            Button("Fetch descriptions") { Task { await start(.details) } }
+                .disabled(starting || isFetchingDetails)
+                .help(isFetchingDetails ? "Descriptions are being fetched"
+                      : "Download the job descriptions positions are still missing")
+            Button("Scan now") { Task { await start(.scan) } }
+                .buttonStyle(.borderedProminent)
+                .disabled(starting || isScanning)
+                .help(isScanning ? "A scan is running" : "Fetch every company's careers page")
+    }
+
+    private var isScanning: Bool { active.contains { $0.kind == "scan" } }
+    private var isFetchingDetails: Bool { active.contains { $0.kind == "details" } }
+
+    private enum RunKind { case scan, details }
+
+    private func start(_ kind: RunKind) async {
+        starting = true
+        defer { starting = false }
+        do {
+            let started = kind == .scan ? try await core.startScan() : try await core.startFetchDetails()
+            if !active.contains(where: { $0.id == started.run.id }) { active.insert(started.run, at: 0) }
+            if kind == .scan { selectedRun = started.run.id }
+            actionError = nil
+            await loadRuns()
+        } catch {
+            actionError = AppError(error)
+        }
+    }
+
+    private func cancel(_ run: RunRow) async {
+        do {
+            let updated = try await core.cancelRun(id: run.id)
+            if let i = active.firstIndex(where: { $0.id == run.id }) { active[i] = updated }
+        } catch {
+            actionError = AppError(error)
         }
     }
 
@@ -87,7 +144,7 @@ struct ScansView: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             Text("Last runs").font(TypeScale.section)
             List(runList, selection: $selectedRun) { run in
-                RunRow(run: run).tag(run.id)
+                ScanRunListRow(run: run).tag(run.id)
             }
             .listStyle(.inset(alternatesRowBackgrounds: false))
             .loadingOverlay(runs.isLoading)
@@ -106,6 +163,19 @@ struct ScansView: View {
                         .font(TypeScale.secondary)
                         .foregroundStyle(SemanticColor.textSecondary)
                 }
+                if run.status == "running" {
+                    // The summary is written when the run ends: until then, what the run itself counts.
+                    HStack(spacing: Spacing.s) {
+                        SourcesMetricTile(label: "Companies", value: "\(String(run.done)) of \(String(run.total))",
+                                          compact: true)
+                        SourcesMetricTile(label: "Parsed automatically", value: "—", compact: true)
+                        SourcesMetricTile(label: "Needs review", value: "—", compact: true)
+                        SourcesMetricTile(label: "Errors", value: String(run.failed),
+                                          tone: run.failed > 0 ? .negative : nil, compact: true)
+                        SourcesMetricTile(label: "New positions (auto)", value: "—", compact: true)
+                    }
+                    .help("Counted when the scan ends")
+                } else {
                 HStack(spacing: Spacing.s) {
                     SourcesMetricTile(label: "Companies", value: String(summary.companies), compact: true)
                     SourcesMetricTile(label: "Parsed automatically", value: String(summary.auto), compact: true)
@@ -115,6 +185,7 @@ struct ScansView: View {
                                       tone: summary.errors > 0 ? .negative : nil, compact: true)
                     SourcesMetricTile(label: "New positions (auto)", value: String(summary.newPositionsAuto),
                                       tone: summary.newPositionsAuto > 0 ? .positive : nil, compact: true)
+                }
                 }
             } else {
                 Text("All runs").font(TypeScale.section)
@@ -149,6 +220,9 @@ struct ScansView: View {
 
     private func runTimes(_ run: ScanRunRow) -> String {
         let started = DateFormatting.shortDateTime(run.startedAt)
+        if run.status == "running" {
+            return "started \(started) · \(String(run.done)) of \(String(run.total)) companies so far"
+        }
         guard run.finishedAt != nil else { return "started \(started), not finished" }
         return run.durationText.map { "\(started) · took \($0)" } ?? started
     }
@@ -224,6 +298,7 @@ struct ScansView: View {
 
     private func loadRuns() async {
         if runs.value == nil { runs = .loading }
+        if let running = try? await core.activeRuns() { active = running }
         do {
             let rows = try await core.listScanRuns(limit: 30)
             runs = .loaded(rows)
@@ -249,8 +324,40 @@ struct ScansView: View {
     }
 }
 
+/// A run still going: what it does, a progress bar, and Stop.
+private struct ActiveRunBanner: View {
+    let run: RunRow
+    var onStop: () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.m) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                HStack(spacing: Spacing.s) {
+                    Text(RunDisplay.title(run)).fontWeight(.medium)
+                    let detail = RunDisplay.detail(run)
+                    if !detail.isEmpty {
+                        Text(detail).font(TypeScale.caption).foregroundStyle(SemanticColor.negative)
+                    }
+                }
+                if let fraction = RunDisplay.fraction(run) {
+                    ProgressView(value: fraction)
+                } else {
+                    ProgressView().progressViewStyle(.linear)
+                }
+            }
+            Button("Stop", action: onStop)
+                .disabled(run.cancelRequested)
+                .help(run.cancelRequested ? "Stopping after the pages already being fetched"
+                      : "Stop after the pages already being fetched; what was fetched stays saved")
+        }
+        .padding(Spacing.m)
+        .background(SemanticColor.surface, in: RoundedRectangle(cornerRadius: Radius.card))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// One scan run in the runs list: when, how long, and the headline counts.
-private struct RunRow: View {
+private struct ScanRunListRow: View {
     let run: ScanRunRow
 
     var body: some View {
@@ -259,15 +366,15 @@ private struct RunRow: View {
             HStack {
                 Text(DateFormatting.shortDateTime(run.startedAt)).fontWeight(.medium).lineLimit(1)
                 Spacer()
-                if run.finishedAt == nil {
-                    StatusBadge(StatusStyle(label: "Unfinished", tone: .muted))
-                        .help("No finish time recorded: the run is in progress or was interrupted")
+                if let badge = RunDisplay.badge(run.status) {
+                    StatusBadge(badge).help(RunDisplay.badgeHelp(run.status))
                 } else if let duration = run.durationText {
                     Text(duration).font(TypeScale.caption).foregroundStyle(SemanticColor.textSecondary)
                 }
             }
             HStack(spacing: Spacing.s) {
-                Text("\(String(summary.companies)) companies")
+                Text(run.status == "running" ? "\(String(run.done)) of \(String(run.total)) companies"
+                     : "\(String(summary.companies)) companies")
                 if summary.newPositionsAuto > 0 {
                     Text("\(String(summary.newPositionsAuto)) new").foregroundStyle(SemanticColor.positive)
                 }

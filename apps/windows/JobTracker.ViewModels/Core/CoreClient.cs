@@ -208,6 +208,10 @@ public sealed partial class CoreClient : ObservableObject, ICoreClient, IDisposa
     public Task<SkillRow> SetSkillLevelAsync(long id, string level) => RunAsync(c => c.SetSkillLevel(id, level));
 
     public Task<List<ScanRunRow>> ListScanRunsAsync(uint limit) => RunAsync(c => c.ListScanRuns(limit));
+    public Task<StartedRun> StartScanAsync() => RunAsync(c => c.StartScan([], false));
+    public Task<StartedRun> StartFetchDetailsAsync() => RunAsync(c => c.StartFetchDetails(false, 300));
+    public Task<List<RunRow>> ActiveRunsAsync() => RunAsync(c => c.ActiveRuns());
+    public Task<RunRow> CancelRunAsync(long id) => RunAsync(c => c.CancelRun(id));
     public Task<List<SnapshotRow>> ListSnapshotsAsync(long? runId = null, string? status = null) =>
         RunAsync(c => c.ListSnapshots(runId, status));
     public Task<List<CaptureRow>> ListCapturesAsync(string? status = null) => RunAsync(c => c.ListCaptures(status));

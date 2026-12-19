@@ -114,7 +114,7 @@ pub fn tools() -> Vec<Tool> {
 
 // ------------------------------------------------------------------------------------------------ start
 
-fn start_scan(core: &Core, input: ScanCompaniesInput) -> Result<StartRunOutput> {
+pub fn start_scan(core: &Core, input: ScanCompaniesInput) -> Result<StartRunOutput> {
     let plan = plan_scan(core, &input)?;
     let filters = plan.filters.clone();
     let params = serde_json::to_value(&input)?;
@@ -133,7 +133,7 @@ fn start_scan(core: &Core, input: ScanCompaniesInput) -> Result<StartRunOutput> 
     })
 }
 
-fn start_fetch_details(core: &Core, input: FetchDetailsInput) -> Result<StartRunOutput> {
+pub fn start_fetch_details(core: &Core, input: FetchDetailsInput) -> Result<StartRunOutput> {
     let todo = plan_details(core, &input)?;
     let workers = input.workers.unwrap_or(DEFAULT_DETAIL_WORKERS);
     let params = serde_json::to_value(&input)?;

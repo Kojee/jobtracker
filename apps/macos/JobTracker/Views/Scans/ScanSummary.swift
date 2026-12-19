@@ -77,3 +77,47 @@ enum SnapshotStatusStyle {
 
     static func label(_ status: String) -> String { style(status).label }
 }
+
+/// How the Scans page shows a background run (`RunRow`) and a scan's status (`ScanRunRow.status`).
+enum RunDisplay {
+    /// "Scanning careers pages: 31 of 84" / "Fetching descriptions: 10 of 50", with "stopping" once Stop was asked.
+    static func title(_ run: RunRow) -> String {
+        let what = run.kind == "details" ? "Fetching descriptions" : "Scanning careers pages"
+        let count = run.total > 0 ? ": \(String(run.done)) of \(String(run.total))" : ""
+        return run.cancelRequested ? "\(what)\(count) · stopping" : "\(what)\(count)"
+    }
+
+    /// 0...1, nil when there is nothing to count (the bar then spins).
+    static func fraction(_ run: RunRow) -> Double? {
+        guard run.total > 0 else { return nil }
+        return min(1, Double(run.done) / Double(run.total))
+    }
+
+    /// "1 failed" and similar, or "" when nothing failed.
+    static func detail(_ run: RunRow) -> String {
+        guard run.failed > 0 else { return "" }
+        let noun = run.kind == "details" ? "download" : "page"
+        return run.failed == 1 ? "1 \(noun) failed" : "\(String(run.failed)) \(noun)s failed"
+    }
+
+    /// Badge of a scan in the runs list; nil for a plain finished run.
+    static func badge(_ status: String) -> StatusStyle? {
+        switch status {
+        case "running": StatusStyle(label: "Running", tone: .progress)
+        case "cancelled": StatusStyle(label: "Stopped", tone: .muted)
+        case "failed": StatusStyle(label: "Failed", tone: .negative)
+        case "interrupted": StatusStyle(label: "Interrupted", tone: .muted)
+        default: nil
+        }
+    }
+
+    static func badgeHelp(_ status: String) -> String {
+        switch status {
+        case "running": "Still fetching pages"
+        case "cancelled": "Stopped before every company was fetched; what was fetched is saved"
+        case "failed": "Stopped by an error"
+        case "interrupted": "The app quit while this scan ran; what was fetched is saved"
+        default: ""
+        }
+    }
+}

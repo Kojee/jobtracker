@@ -371,6 +371,29 @@ public sealed partial class FakeCoreClient : ObservableObject, ICoreClient
     public Task<List<ScanRunRow>> ListScanRunsAsync(uint limit) => Call("ListScanRuns", () =>
         Fixtures.ScanRuns.Take((int)Math.Min(limit, int.MaxValue)).ToList());
 
+    /// <summary>Runs still going; <see cref="StartScanAsync"/> adds one, as the core does.</summary>
+    public List<RunRow> Active { get; } = [];
+
+    public Task<StartedRun> StartScanAsync() => Call("StartScan", () => Start("scan"));
+    public Task<StartedRun> StartFetchDetailsAsync() => Call("StartFetchDetails", () => Start("details"));
+
+    private StartedRun Start(string kind)
+    {
+        if (Active.FirstOrDefault(r => r.kind == kind) is { } running) return new StartedRun(running, true);
+        var run = Fixtures.RunningScan with { id = 13 + Active.Count, kind = kind };
+        Active.Insert(0, run);
+        return new StartedRun(run, false);
+    }
+
+    public Task<List<RunRow>> ActiveRunsAsync() => Call("ActiveRuns", () => Active.ToList());
+
+    public Task<RunRow> CancelRunAsync(long id) => Call("CancelRun", () =>
+    {
+        var i = Active.FindIndex(r => r.id == id);
+        if (i < 0) throw NotFound("run", id);
+        return Active[i] = Active[i] with { cancelRequested = true };
+    });
+
     public Task<List<SnapshotRow>> ListSnapshotsAsync(long? runId = null, string? status = null) => Call("ListSnapshots", () =>
         Fixtures.Snapshots.Where(s => (runId is null || s.runId == runId) && (status is null || s.status == status)).ToList());
 

@@ -33,7 +33,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Title and what to type in the agent. -->
+        <!-- Title, the scan buttons, and what to type in the agent. -->
         <Grid Grid.Row="0" Margin="{StaticResource PageHeaderMargin}" ColumnSpacing="{StaticResource SpacingM}" RowSpacing="{StaticResource SpacingXs}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -49,7 +49,7 @@
                 Grid.Column="0"
                 MaxWidth="820"
                 HorizontalAlignment="Left"
-                Text="Type /scan in your agent to fetch every careers page; it reads the pages that are not standard job boards and marks the sites it cannot read. Then /match scores anything new."
+                Text="Scan now fetches every careers page; job boards are read automatically. Pages that are not standard job boards wait for /scan in your agent, which reads them and marks the sites it cannot read. Then /match scores anything new."
                 Style="{StaticResource SecondaryTextBlockStyle}"
                 TextWrapping="Wrap" />
             <StackPanel
@@ -59,6 +59,21 @@
                 Orientation="Horizontal"
                 VerticalAlignment="Top"
                 Spacing="{StaticResource SpacingS}">
+                <Button
+                    Content="Fetch descriptions"
+                    Command="{x:Bind ViewModel.FetchDescriptionsCommand}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.FetchDescriptionsTooltip, Mode=OneWay}" />
+                <Button
+                    Style="{StaticResource AccentButtonStyle}"
+                    Command="{x:Bind ViewModel.ScanNowCommand}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.ScanNowTooltip, Mode=OneWay}"
+                    AutomationProperties.Name="Scan now">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                        <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                        <TextBlock Text="Scan now" />
+                    </StackPanel>
+                </Button>
+                <AppBarSeparator />
                 <Button
                     Command="{x:Bind ViewModel.CopyAgentCommandCommand}"
                     CommandParameter="/scan"
@@ -89,18 +104,70 @@
             </StackPanel>
         </Grid>
 
-        <InfoBar
-            Grid.Row="1"
-            Margin="24,0,24,12"
-            Severity="Error"
-            IsClosable="False"
-            Title="Could not load the scan runs"
-            IsOpen="{x:Bind ViewModel.HasRunsError, Mode=OneWay}"
-            Message="{x:Bind ViewModel.RunsError, Mode=OneWay}">
-            <InfoBar.ActionButton>
-                <Button Content="Try again" Command="{x:Bind ViewModel.ReloadCommand}" />
-            </InfoBar.ActionButton>
-        </InfoBar>
+        <StackPanel Grid.Row="1" Margin="24,0,24,0" Spacing="{StaticResource SpacingS}">
+            <!-- Runs still going: what, how far, Stop. -->
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.ActiveRuns}" Visibility="{x:Bind ViewModel.HasActiveRuns, Mode=OneWay}">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="8" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ActiveRunViewModel">
+                        <Border Style="{StaticResource CardBorderStyle}" Padding="16,12,16,12" Margin="0,0,0,12">
+                            <Grid ColumnSpacing="{StaticResource SpacingM}" AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="{StaticResource SpacingXs}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingS}">
+                                        <TextBlock Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock
+                                            Text="{x:Bind Detail, Mode=OneWay}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource ToneNegativeForegroundBrush}"
+                                            VerticalAlignment="Center"
+                                            Visibility="{x:Bind HasDetail, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <ProgressBar
+                                        Maximum="100"
+                                        Value="{x:Bind Progress, Mode=OneWay}"
+                                        IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}"
+                                        AutomationProperties.Name="{x:Bind Title, Mode=OneWay}" />
+                                </StackPanel>
+                                <Button
+                                    Grid.Column="1"
+                                    Content="Stop"
+                                    VerticalAlignment="Center"
+                                    Command="{x:Bind StopCommand}"
+                                    ToolTipService.ToolTip="{x:Bind StopTooltip, Mode=OneWay}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+            <InfoBar
+                Margin="0,0,0,12"
+                Severity="Error"
+                IsClosable="False"
+                Title="Could not start or stop the run"
+                IsOpen="{x:Bind ViewModel.HasActionError, Mode=OneWay}"
+                Message="{x:Bind ViewModel.ActionError, Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button Content="Dismiss" Command="{x:Bind ViewModel.DismissActionErrorCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <InfoBar
+                Margin="0,0,0,12"
+                Severity="Error"
+                IsClosable="False"
+                Title="Could not load the scan runs"
+                IsOpen="{x:Bind ViewModel.HasRunsError, Mode=OneWay}"
+                Message="{x:Bind ViewModel.RunsError, Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button Content="Try again" Command="{x:Bind ViewModel.ReloadCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+        </StackPanel>
 
         <!-- Runs on the left, the selected run's pages on the right. -->
         <Grid Grid.Row="2" Margin="24,0,24,0" ColumnSpacing="{StaticResource SpacingL}" Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}">
@@ -139,9 +206,10 @@
                                             TextWrapping="NoWrap" />
                                         <controls:StatusBadge
                                             Grid.Column="1"
-                                            Label="Unfinished"
-                                            Visibility="{x:Bind IsUnfinished}"
-                                            ToolTipService.ToolTip="No finish time recorded: the run is in progress or was interrupted" />
+                                            Label="{x:Bind BadgeLabel}"
+                                            Tone="{x:Bind BadgeTone}"
+                                            Visibility="{x:Bind HasBadge}"
+                                            ToolTipService.ToolTip="{x:Bind BadgeTooltip}" />
                                         <TextBlock
                                             Grid.Column="1"
                                             Text="{x:Bind DurationText}"
@@ -396,7 +464,9 @@
             Visibility="{x:Bind ViewModel.ShowEmpty, Mode=OneWay}"
             Glyph="&#xE72C;"
             Title="No scans yet"
-            Message="Type /scan in your agent to fetch every careers page. Its runs, and the pages it could not parse automatically, show up here." />
+            Message="Scan now fetches every careers page, or type /scan in your agent. Runs, and the pages that could not be parsed automatically, show up here."
+            ActionText="Scan now"
+            ActionCommand="{x:Bind ViewModel.ScanNowCommand}" />
 
         <!-- Pending browser-extension captures. -->
         <Grid

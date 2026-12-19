@@ -37,7 +37,7 @@ public class ScansViewModelTests
     public void RunDurationAndTexts()
     {
         var run = new ScanRunViewModel(new ScanRunRow(1, "2026-11-03T07:00:00.000000Z", "2026-11-03T07:04:31.500000Z",
-            """{"companies":1,"new_positions_auto":1}"""));
+            """{"companies":1,"new_positions_auto":1}""", "finished", 1, 1, 0, ""));
         Assert.Equal("4m 31s", run.Duration);
         Assert.True(run.HasDuration);
         Assert.Equal("1 company", run.CompaniesText);
@@ -45,14 +45,91 @@ public class ScansViewModelTests
         Assert.False(run.HasReview);
         Assert.Contains("took 4m 31s", run.TimesText);
 
-        var running = new ScanRunViewModel(new ScanRunRow(2, "2026-11-03T07:00:00Z", null, "{}"));
-        Assert.Null(running.Duration);
-        Assert.True(running.IsUnfinished);
-        Assert.False(running.HasDuration);
-        Assert.EndsWith("not finished", running.TimesText);
+        var interrupted = new ScanRunViewModel(Run(2, "2026-11-03T07:00:00Z", null, "interrupted"));
+        Assert.Null(interrupted.Duration);
+        Assert.True(interrupted.IsUnfinished);
+        Assert.False(interrupted.HasDuration);
+        Assert.Equal("Interrupted", interrupted.BadgeLabel);
+        Assert.EndsWith("not finished", interrupted.TimesText);
 
-        Assert.Equal("1h 5m", ScanSummary.Duration(new ScanRunRow(3, "2026-11-03T07:00:00Z", "2026-11-03T08:05:10Z", "{}")));
-        Assert.Null(ScanSummary.Duration(new ScanRunRow(4, "2026-11-03T07:00:00Z", "2026-11-03T06:00:00Z", "{}")));
+        var running = new ScanRunViewModel(Run(5, "2026-11-03T07:00:00Z", null, "running") with { total = 84, done = 31 });
+        Assert.Equal("31 of 84 companies", running.CompaniesText);
+        Assert.Contains("31 of 84 companies so far", running.TimesText);
+        Assert.Equal(StatusTone.Progress, running.BadgeTone);
+        var metrics = ScanRunMetrics.Running(running.Row with { failed = 2 });
+        Assert.Equal("31 of 84", metrics.Companies.Value);
+        Assert.Equal("—", metrics.NewPositions.Value);
+        Assert.Equal(StatusTone.Negative, metrics.Errors.Tone);
+
+        Assert.Equal("1h 5m", ScanSummary.Duration(Run(3, "2026-11-03T07:00:00Z", "2026-11-03T08:05:10Z")));
+        Assert.Null(ScanSummary.Duration(Run(4, "2026-11-03T07:00:00Z", "2026-11-03T06:00:00Z")));
+    }
+
+    private static ScanRunRow Run(long id, string started, string? finished, string status = "finished") =>
+        new(id, started, finished, "{}", status, 0, 0, 0, "");
+
+    [Fact]
+    public void RunDisplayTexts()
+    {
+        var run = Fixtures.RunningScan;
+        Assert.Equal("Scanning careers pages: 31 of 84", RunDisplay.Title(run));
+        Assert.Equal(31.0 / 84.0, RunDisplay.Fraction(run)!.Value, 4);
+        Assert.Equal("1 page failed", RunDisplay.Detail(run));
+        var stopping = run with { kind = "details", total = 0, failed = 2, cancelRequested = true };
+        Assert.Equal("Fetching descriptions · stopping", RunDisplay.Title(stopping));
+        Assert.Null(RunDisplay.Fraction(stopping));
+        Assert.Equal("2 downloads failed", RunDisplay.Detail(stopping));
+        Assert.Null(RunDisplay.Badge("finished"));
+        Assert.Equal("Stopped", RunDisplay.Badge("cancelled")?.Label);
+    }
+
+    [Fact]
+    public async Task ScanNowStartsARunShowsItsProgressAndStops()
+    {
+        var (vm, core, _) = Make();
+        await vm.LoadAsync();
+        Assert.False(vm.HasActiveRuns);
+        Assert.True(vm.ScanNowCommand.CanExecute(null));
+
+        await vm.ScanNowCommand.ExecuteAsync(null);
+        var active = Assert.Single(vm.ActiveRuns);
+        Assert.Equal("scan", active.Kind);
+        Assert.True(vm.IsScanning);
+        Assert.False(vm.ScanNowCommand.CanExecute(null));
+        Assert.True(vm.FetchDescriptionsCommand.CanExecute(null));
+        Assert.Equal(100.0 * 31 / 84, active.Progress, 3);
+
+        // Progress reported by the core moves the same row.
+        core.Active[0] = core.Active[0] with { done = 60 };
+        await vm.RefreshAsync();
+        Assert.Same(active, Assert.Single(vm.ActiveRuns));
+        Assert.Equal(100.0 * 60 / 84, active.Progress, 3);
+
+        await active.StopCommand.ExecuteAsync(null);
+        Assert.False(active.CanStop);
+        Assert.EndsWith("stopping", active.Title);
+
+        // The run ended: the banner goes and the button comes back.
+        core.Active.Clear();
+        await vm.RefreshAsync();
+        Assert.False(vm.HasActiveRuns);
+        Assert.True(vm.ScanNowCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task FetchDescriptionsStartsADetailsRunAndAStartErrorShows()
+    {
+        var (vm, core, _) = Make();
+        await vm.LoadAsync();
+        await vm.FetchDescriptionsCommand.ExecuteAsync(null);
+        Assert.True(vm.IsFetchingDetails);
+        Assert.False(vm.IsScanning);
+
+        core.FailNext = new AppError(AppErrorKind.Failed, "boom");
+        await vm.ScanNowCommand.ExecuteAsync(null);
+        Assert.True(vm.HasActionError);
+        vm.DismissActionErrorCommand.Execute(null);
+        Assert.False(vm.HasActionError);
     }
 
     [Fact]
