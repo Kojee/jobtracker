@@ -23,6 +23,12 @@ public interface IShell
     /// <summary>A modal question with a confirm and a cancel button. True when confirmed.</summary>
     Task<bool> ConfirmAsync(string title, string message, string confirmLabel, bool destructive = false);
 
+    /// <summary>
+    /// Ask why the user is not interested in <paramref name="title"/> (quick picks and a text box). Null when
+    /// cancelled; an empty string when they skipped the reason.
+    /// </summary>
+    Task<string?> AskPassReasonAsync(string title);
+
     /// <summary>Open (or bring forward) the editor window of a document.</summary>
     void OpenDocumentEditor(long documentId);
     /// <summary>Show a page of the main window.</summary>
@@ -38,6 +44,9 @@ public sealed class FakeShell : IShell
     public string? FolderToPick { get; set; }
     public string? SaveFileToPick { get; set; }
     public bool ConfirmAnswer { get; set; } = true;
+    /// <summary>The answer to <see cref="AskPassReasonAsync"/>: null cancels, "" skips.</summary>
+    public string? PassReasonAnswer { get; set; } = "";
+    public List<string> PassReasonsAsked { get; } = [];
 
     public List<string> Clipboard { get; } = [];
     public List<string> Opened { get; } = [];
@@ -58,6 +67,12 @@ public sealed class FakeShell : IShell
     {
         Confirmations.Add((title, message, confirmLabel));
         return Task.FromResult(ConfirmAnswer);
+    }
+
+    public Task<string?> AskPassReasonAsync(string title)
+    {
+        PassReasonsAsked.Add(title);
+        return Task.FromResult(PassReasonAnswer);
     }
 
     public void OpenDocumentEditor(long documentId) => EditorsOpened.Add(documentId);

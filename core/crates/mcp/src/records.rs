@@ -61,7 +61,8 @@ pub fn tools() -> Vec<Tool> {
             "update_positions",
             "Change positions: `position_ids` and the `fields` to set on all of them: `status` (new, looking, \
              applied, interviewed, offer, rejected, not_interested), `applied_at`/`interviewed_at`/`rejected_at` \
-             (YYYY-MM-DD), `next_action`, `contact`, `notes`, `is_open`, `location`, `salary`; `title`, `url` and \
+             (YYYY-MM-DD), `next_action`, `contact`, `notes`, `pass_reason` (why the user passed on it, with \
+             not_interested), `is_open`, `location`, `salary`; `title`, `url` and \
              `description` only for one position. An empty string clears a field. Moving to applied, interviewed \
              or rejected stamps that date with today unless given; moving to applied freezes the CV and cover \
              letter as sent. All or nothing, one `change_id` for undo_change.",
@@ -354,6 +355,7 @@ fn update_positions(core: &Core, input: UpdatePositionsInput) -> Result<UpdatePo
         next_action: f.next_action,
         contact: f.contact,
         notes: f.notes,
+        pass_reason: f.pass_reason,
         is_open: f.is_open,
         location: f.location,
         salary: f.salary,

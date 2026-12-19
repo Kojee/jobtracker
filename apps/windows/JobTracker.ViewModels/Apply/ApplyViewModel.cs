@@ -160,6 +160,15 @@ public sealed partial class ApplyViewModel : ObservableObject
     [RelayCommand]
     private void DismissWriteError() => WriteError = null;
 
+    /// <summary>Ask why (the user may skip), then set the status to not interested with the reason.</summary>
+    public async Task NotInterestedAsync(ApplyCardViewModel card)
+    {
+        Selected = card;
+        var reason = await _shell.AskPassReasonAsync($"{card.Title} at {card.CompanyName}");
+        if (reason is null) return;
+        await SetStatusAsync(card, "not_interested", reason.Trim().Length > 0 ? reason.Trim() : null);
+    }
+
     /// <summary>Ask, then set the status to applied (the core freezes the documents as the sent versions).</summary>
     public async Task MarkAppliedAsync(ApplyCardViewModel card)
     {
@@ -170,14 +179,14 @@ public sealed partial class ApplyViewModel : ObservableObject
     }
 
     /// <summary>Write the status, take the card out of the queue (selecting the next one) and reload.</summary>
-    public async Task SetStatusAsync(ApplyCardViewModel card, string status)
+    public async Task SetStatusAsync(ApplyCardViewModel card, string status, string? passReason = null)
     {
         if (IsBusy) return;
         IsBusy = true;
         card.IsBusy = true;
         try
         {
-            await _core.UpdatePositionAsync(card.Id, new PositionPatch(status: status));
+            await _core.UpdatePositionAsync(card.Id, new PositionPatch(status: status, passReason: passReason));
             var next = ApplySelection.AfterRemoving(card.Id, Cards.Select(c => c.Id).ToList());
             Cards.Remove(card);
             Selected = Cards.FirstOrDefault(c => c.Id == next);

@@ -18,8 +18,8 @@ pub(crate) const COLS: &str = "p.id, p.company_id, p.title, p.url, p.location, p
     p.external_id, p.source, p.status, p.applied_at, p.interviewed_at, p.rejected_at, p.next_action, p.contact, \
     p.notes, p.is_open, p.first_seen_at, p.last_seen_at, p.closed_at, p.match_score, p.match_rationale, \
     p.match_profile_version, p.matched_at, p.skills_extracted_at, p.posted_at, p.prepared_at, p.prep_note, \
-    p.prep_answers, p.created_at, p.updated_at";
-pub(crate) const N_COLS: usize = 31;
+    p.prep_answers, p.created_at, p.updated_at, p.pass_reason";
+pub(crate) const N_COLS: usize = 32;
 
 pub(crate) fn from_row(r: &Row) -> rusqlite::Result<Position> {
     Ok(Position {
@@ -54,6 +54,7 @@ pub(crate) fn from_row(r: &Row) -> rusqlite::Result<Position> {
         prep_answers: sql::json(r, 28)?,
         created_at: sql::dt(r, 29)?,
         updated_at: sql::dt(r, 30)?,
+        pass_reason: r.get(31)?,
     })
 }
 
@@ -535,6 +536,8 @@ pub struct PositionPatch {
     pub is_open: Option<bool>,
     pub prep_note: Option<String>,
     pub prep_answers: Option<Vec<QuestionAnswer>>,
+    /// Why the user passed on it (status not_interested). Trimmed.
+    pub pass_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -626,6 +629,9 @@ fn update_c(c: &Connection, id: Id, patch: &PositionPatch, today: NaiveDate) -> 
     }
     if let Some(answers) = &patch.prep_answers {
         sets.push(("prep_answers", text(sql::to_json(answers)?)));
+    }
+    if let Some(reason) = &patch.pass_reason {
+        sets.push(("pass_reason", text(reason.trim())));
     }
     if !sets.is_empty() {
         sets.push(("updated_at", text(fmt_dt(now()))));

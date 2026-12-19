@@ -216,6 +216,7 @@ public sealed partial class FakeCoreClient : ObservableObject, ICoreClient
             nextAction = patch.nextAction ?? d.nextAction,
             contact = patch.contact ?? d.contact,
             notes = patch.notes ?? d.notes,
+            passReason = patch.passReason?.Trim() ?? d.passReason,
             description = patch.description ?? d.description,
         };
         Details[id] = d;

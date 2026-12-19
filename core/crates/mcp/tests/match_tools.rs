@@ -341,7 +341,8 @@ fn profile_export_and_apply_bump_version() {
     assert!(call_tool(&e.core, "apply_profile", json!({"profile": [1, 2]})).is_err());
 }
 
-/// The outputs carry exactly the keys the Python commands wrote (exchange file + stdout summary, minus `out`).
+/// The outputs carry exactly the keys the Python commands wrote (exchange file + stdout summary, minus `out`), plus
+/// `decisions` in `export_matches`.
 #[test]
 fn outputs_have_the_python_keys() {
     let e = env();
@@ -359,7 +360,8 @@ fn outputs_have_the_python_keys() {
             "remaining_after_this_batch",
             "positions",
             "count",
-            "profile_empty"
+            "profile_empty",
+            "decisions"
         ])
     );
     assert_eq!(
@@ -437,4 +439,47 @@ fn outputs_have_the_python_keys() {
     let ap = e.call("apply_profile", json!({"profile": {"x": 1}}));
     // Plus `change_id`, added for undo (docs/mcp-full-control.md).
     assert_eq!(keys(&ap), set(&["profile_version", "keys", "change_id"]));
+}
+
+#[test]
+fn export_matches_returns_the_users_decisions_with_their_reasons() {
+    let e = env();
+    let passed = e.pos("Passed", "d", 5, |_| {});
+    let applied = e.pos("Applied", "d", 4, |_| {});
+    let _untouched = e.pos("Untouched", "d", 3, |_| {});
+    e.call(
+        "update_positions",
+        json!({"position_ids": [passed], "fields": {"status": "not_interested", "pass_reason": "  France-only remote  "}}),
+    );
+    e.call(
+        "update_positions",
+        json!({"position_ids": [applied], "fields": {"status": "applied"}}),
+    );
+    assert_eq!(
+        positions::get(&e.core.db, passed).expect("get").pass_reason,
+        "France-only remote"
+    );
+
+    let out = e.call("export_matches", json!({}));
+    let decisions = out["decisions"].as_array().expect("decisions");
+    let got: Vec<(i64, &str, &str)> = decisions
+        .iter()
+        .map(|d| {
+            (
+                d["id"].as_i64().unwrap(),
+                d["status"].as_str().unwrap(),
+                d["reason"].as_str().unwrap_or(""),
+            )
+        })
+        .collect();
+    assert_eq!(got.len(), 2, "{got:?}");
+    assert!(
+        got.contains(&(passed, "not_interested", "France-only remote")),
+        "{got:?}"
+    );
+    assert!(got.contains(&(applied, "applied", "")), "{got:?}");
+    assert!(decisions.iter().all(|d| d["company"] == "Acme"));
+
+    let later = e.call("export_matches", json!({"skip_decisions": true}));
+    assert_eq!(later["decisions"], json!([]));
 }

@@ -141,6 +141,9 @@ pub struct Position {
     pub prep_answers: Vec<QuestionAnswer>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Why the user passed on it (status not_interested), in their words; read by /match.
+    #[serde(default)]
+    pub pass_reason: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -408,6 +411,7 @@ mod tests {
             prep_answers: vec![],
             created_at: now,
             updated_at: now,
+            pass_reason: String::new(),
         }
     }
 }

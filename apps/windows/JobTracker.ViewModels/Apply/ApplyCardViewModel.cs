@@ -149,5 +149,5 @@ public sealed partial class ApplyCardViewModel : ObservableObject
     private Task MarkAppliedAsync() => _owner.MarkAppliedAsync(this);
 
     [RelayCommand(CanExecute = nameof(CanAct))]
-    private Task NotInterestedAsync() => _owner.SetStatusAsync(this, "not_interested");
+    private Task NotInterestedAsync() => _owner.NotInterestedAsync(this);
 }

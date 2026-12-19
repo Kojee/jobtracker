@@ -253,19 +253,39 @@ public class ApplyViewModelTests
     }
 
     [Fact]
-    public async Task NotInterestedDropsTheCardWithoutAsking()
+    public async Task NotInterestedAsksWhyAndDropsTheCard()
     {
         var core = Core();
-        var shell = new FakeShell();
+        var shell = new FakeShell { PassReasonAnswer = " Location: France-only remote " };
         var vm = Model(core, shell);
         await vm.LoadAsync();
 
         await vm.Cards[2].NotInterestedCommand.ExecuteAsync(null);
 
         Assert.Empty(shell.Confirmations);
+        Assert.Single(shell.PassReasonsAsked);
         Assert.Equal("not_interested", core.Positions.Single(p => p.id == 7).status);
+        Assert.Equal("Location: France-only remote", core.Details[7].passReason);
         Assert.Equal([1L, 6L], vm.Cards.Select(c => c.Id));
         Assert.Equal(6, vm.Selected?.Id); // as on macOS: the neighbour of the removed card
+    }
+
+    [Fact]
+    public async Task CancellingTheReasonKeepsTheCardAndSkippingSavesNoReason()
+    {
+        var core = Core();
+        var shell = new FakeShell { PassReasonAnswer = null };
+        var vm = Model(core, shell);
+        await vm.LoadAsync();
+
+        await vm.Cards[2].NotInterestedCommand.ExecuteAsync(null);
+        Assert.Equal(3, vm.Cards.Count);
+        Assert.NotEqual("not_interested", core.Positions.Single(p => p.id == 7).status);
+
+        shell.PassReasonAnswer = "";
+        await vm.Cards[2].NotInterestedCommand.ExecuteAsync(null);
+        Assert.Equal("not_interested", core.Positions.Single(p => p.id == 7).status);
+        Assert.Equal("", core.Details[7].passReason);
     }
 
     [Fact]

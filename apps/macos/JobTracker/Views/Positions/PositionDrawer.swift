@@ -22,10 +22,11 @@ struct PositionDrawer: View {
     @State private var notes = ""
     @State private var nextAction = ""
     @State private var contact = ""
+    @State private var passReason = ""
     @State private var newComment = ""
     @FocusState private var focus: Field?
 
-    private enum Field: Hashable { case notes, nextAction, contact, comment }
+    private enum Field: Hashable { case notes, nextAction, contact, passReason, comment }
 
     var body: some View {
         Group {
@@ -47,6 +48,7 @@ struct PositionDrawer: View {
             case .notes: Task { await saveNotes() }
             case .nextAction: Task { await saveNextAction() }
             case .contact: Task { await saveContact() }
+            case .passReason: Task { await savePassReason() }
             default: break
             }
         }
@@ -152,6 +154,20 @@ struct PositionDrawer: View {
                     }
                     .labelsHidden()
                     .fixedSize()
+                }
+                if (state.value?.row.status ?? d.row.status) == "not_interested" {
+                    GridRow(alignment: .top) {
+                        label("Why not")
+                        PassReasonField(text: $passReason) { Task { await savePassReason() } }
+                            .focused($focus, equals: .passReason)
+                            .onChange(of: passReason) { old, new in
+                                // A quick pick (not typing) saves at once.
+                                if PassReason.picks(in: old) != PassReason.picks(in: new) {
+                                    Task { await savePassReason() }
+                                }
+                            }
+                            .help("Read by /match, so positions like this one score lower")
+                    }
                 }
                 GridRow {
                     label("Applied")
@@ -398,7 +414,11 @@ struct PositionDrawer: View {
 
     private func statusBinding(_ d: PositionDetail) -> Binding<String> {
         Binding(get: { state.value?.row.status ?? d.row.status },
-                set: { new in Task { await save(PositionPatch(status: new)) } })
+                set: { new in
+                    Task {
+                        if await save(PositionPatch(status: new)), new == "not_interested" { focus = .passReason }
+                    }
+                })
     }
 
     private var notesDirty: Bool { state.value.map { $0.notes != notes } ?? false }
@@ -440,6 +460,7 @@ struct PositionDrawer: View {
         if resetText || previous?.notes == notes { notes = detail.notes }
         if resetText || previous?.nextAction == nextAction { nextAction = detail.nextAction }
         if resetText || previous?.contact == contact { contact = detail.contact }
+        if resetText || previous?.passReason == passReason { passReason = detail.passReason }
     }
 
     @discardableResult
@@ -477,13 +498,20 @@ struct PositionDrawer: View {
         await save(PositionPatch(contact: contact))
     }
 
+    private func savePassReason() async {
+        guard let d = state.value, d.passReason != passReason else { return }
+        await save(PositionPatch(passReason: passReason))
+    }
+
     /// Closing the drawer or switching position: save what was typed but not committed.
     private func saveTextFieldsIfDirty() {
         guard let d = state.value else { return }
         let patch = PositionPatch(nextAction: d.nextAction != nextAction ? nextAction : nil,
                                   contact: d.contact != contact ? contact : nil,
-                                  notes: d.notes != notes ? notes : nil)
-        guard patch.notes != nil || patch.nextAction != nil || patch.contact != nil else { return }
+                                  notes: d.notes != notes ? notes : nil,
+                                  passReason: d.passReason != passReason ? passReason : nil)
+        guard patch.notes != nil || patch.nextAction != nil || patch.contact != nil || patch.passReason != nil
+        else { return }
         let core = core, id = positionId, onChanged = onChanged
         Task {
             do {

@@ -310,6 +310,23 @@ pub struct ExportMatchesInput {
     /// Truncate descriptions to this many chars. Default 6000.
     #[serde(default)]
     pub max_desc: Option<usize>,
+    /// Leave out `decisions` (already read with an earlier batch).
+    #[serde(default)]
+    pub skip_decisions: bool,
+}
+
+/// A position the user decided on: passed on (`not_interested`, with their `reason` when they gave one), or
+/// looking at, applied to, interviewed for, offered or rejected after applying.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct MatchDecision {
+    pub id: Id,
+    pub company: String,
+    pub title: String,
+    pub location: String,
+    pub status: String,
+    pub score: Option<i32>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -336,6 +353,8 @@ pub struct ExportMatchesOutput {
     pub positions: Vec<MatchPosition>,
     pub count: usize,
     pub profile_empty: bool,
+    /// The user's own decisions, most recent first (empty with `skip_decisions`).
+    pub decisions: Vec<MatchDecision>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -901,6 +920,9 @@ pub struct PositionFields {
     pub contact: Option<String>,
     #[serde(default)]
     pub notes: Option<String>,
+    /// Why the user passed on it, in their words; give it with status not_interested when they say why.
+    #[serde(default)]
+    pub pass_reason: Option<String>,
     /// False: the posting is no longer online.
     #[serde(default)]
     pub is_open: Option<bool>,

@@ -96,6 +96,8 @@ pub struct PositionDetail {
     pub rejected_at: Option<String>,
     pub closed_at: Option<String>,
     pub prep_note: String,
+    /// Why the user passed on it (status not_interested).
+    pub pass_reason: String,
     /// JSON `[{question, answer}]`.
     pub prep_answers_json: String,
     pub comments: Vec<CommentRow>,
@@ -145,6 +147,9 @@ pub struct PositionPatch {
     pub salary: Option<String>,
     #[uniffi(default = None)]
     pub description: Option<String>,
+    /// Why the user passed on it; set with status not_interested. Empty string clears.
+    #[uniffi(default = None)]
+    pub pass_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, uniffi::Record)]
@@ -370,6 +375,7 @@ impl Core {
             rejected_at: p.rejected_at.map(model::fmt_date),
             closed_at: p.closed_at.map(model::fmt_dt),
             prep_note: p.prep_note,
+            pass_reason: p.pass_reason,
             comments,
             skills,
         })
@@ -567,6 +573,7 @@ impl Core {
             next_action: patch.next_action,
             contact: patch.contact,
             notes: patch.notes,
+            pass_reason: patch.pass_reason,
             title: patch.title,
             url: patch.url,
             location: patch.location,

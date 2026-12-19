@@ -165,6 +165,16 @@ public sealed partial class PositionsPage : Page
         await ViewModel.Drawer.SaveContactCommand.ExecuteAsync(null);
     }
 
+    private async void PassReasonBox_LostFocus(object sender, RoutedEventArgs e) =>
+        await ViewModel.Drawer.SavePassReasonCommand.ExecuteAsync(null);
+
+    private async void PassReasonBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter) return;
+        e.Handled = true;
+        await ViewModel.Drawer.SavePassReasonCommand.ExecuteAsync(null);
+    }
+
     private async void NotesBox_LostFocus(object sender, RoutedEventArgs e) =>
         await ViewModel.Drawer.SaveNotesCommand.ExecuteAsync(null);
 

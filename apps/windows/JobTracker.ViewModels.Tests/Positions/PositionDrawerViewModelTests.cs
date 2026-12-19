@@ -344,3 +344,44 @@ public class PositionDrawerViewModelTests
         Assert.Empty(drawer.Documents);
     }
 }
+
+public class PositionDrawerPassReasonTests
+{
+    [Fact]
+    public async Task TheReasonRowShowsForNotInterestedAndAQuickPickSavesAtOnce()
+    {
+        var core = new FakeCoreClient();
+        var drawer = new PositionDrawerViewModel(core, new FakeShell());
+        await drawer.LoadAsync(1);
+        Assert.False(drawer.ShowPassReason);
+
+        drawer.StatusIndex = StatusStyle.PositionStatuses.ToList().IndexOf("not_interested");
+        await drawer.CurrentSave;
+        Assert.True(drawer.ShowPassReason);
+        Assert.Equal("", drawer.PassReasonText);
+
+        var location = drawer.PassReasonPicks.Single(p => p.Label == "Location");
+        location.IsOn = true;
+        await drawer.CurrentSave;
+        Assert.Equal("Location", core.Details[1].passReason);
+        Assert.True(location.IsOn);
+
+        drawer.PassReasonText = "Location: France-only remote";
+        await drawer.SavePassReasonCommand.ExecuteAsync(null);
+        Assert.Equal("Location: France-only remote", core.Details[1].passReason);
+        Assert.True(location.IsOn);
+    }
+
+    [Fact]
+    public async Task AnUnsavedReasonIsSavedWhenLeavingThePosition()
+    {
+        var core = new FakeCoreClient();
+        var drawer = new PositionDrawerViewModel(core, new FakeShell());
+        await drawer.LoadAsync(1);
+        drawer.PassReasonText = "Too junior";
+
+        await drawer.SaveDirtyAsync();
+
+        Assert.Equal("Too junior", core.Details[1].passReason);
+    }
+}

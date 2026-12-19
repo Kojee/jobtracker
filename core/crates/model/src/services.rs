@@ -637,6 +637,23 @@ pub fn select_match_positions(db: &Db, all: bool, position_ids: &[Id], limit: us
     select(&c, w, limit)
 }
 
+/// `export_matches` `decisions`: positions the user has decided on (passed on, or looking at, applied to or further),
+/// most recently changed first, deleted ones excluded. /match calibrates against them.
+pub fn match_decisions(db: &Db, limit: usize) -> Result<Vec<PositionItem>> {
+    let c = db.conn();
+    let mut w = Where::default();
+    w.raw("p.status IN ('not_interested', 'looking', 'applied', 'interviewed', 'offer', 'rejected')");
+    let (where_sql, params) = w.finish();
+    positions::query_items(
+        &c,
+        &where_sql,
+        params,
+        "p.updated_at DESC, p.id DESC",
+        Some(limit),
+        None,
+    )
+}
+
 /// `export_skills`: positions with a description; `position_ids` given: those; else open ones (unless
 /// `include_closed`), not extracted yet (unless `all`), with score >= `min_score` when given. Newest first.
 pub fn select_skill_positions(

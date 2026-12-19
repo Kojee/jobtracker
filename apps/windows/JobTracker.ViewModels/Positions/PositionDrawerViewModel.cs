@@ -53,6 +53,14 @@ public sealed partial class PositionDrawerViewModel : ObservableObject
     {
         _core = core;
         _shell = shell;
+        PassReasonPicks = PassReason.QuickPicks
+            .Select(p => new PassReasonPick(p, () => PassReasonText, text =>
+            {
+                PassReasonText = text;
+                // A quick pick (not typing) saves at once.
+                CurrentSave = SavePassReasonAsync();
+            }))
+            .ToList();
     }
 
     /// <summary>The row after a write (status, dates, edits, comments, documents).</summary>
@@ -169,6 +177,20 @@ public sealed partial class PositionDrawerViewModel : ObservableObject
     [ObservableProperty]
     public partial string Contact { get; set; } = "";
 
+    /// <summary>The reason row shows for Not interested positions; /match reads the reason.</summary>
+    public bool ShowPassReason => Detail?.row.status == "not_interested";
+
+    /// <summary>Why the user passed on it; saved when the box loses focus or a quick pick is toggled.</summary>
+    [ObservableProperty]
+    public partial string PassReasonText { get; set; } = "";
+
+    partial void OnPassReasonTextChanged(string value)
+    {
+        foreach (var pick in PassReasonPicks ?? []) pick.Refresh();
+    }
+
+    public IReadOnlyList<PassReasonPick> PassReasonPicks { get; }
+
     // ---- match
 
     public string ScoreText => Detail?.row.matchScore?.ToString() ?? "–";
@@ -250,7 +272,7 @@ public sealed partial class PositionDrawerViewModel : ObservableObject
         _applying = true;
         Documents.Clear();
         DocumentsVersion++;
-        Notes = NextAction = Contact = NewComment = "";
+        Notes = NextAction = Contact = NewComment = PassReasonText = "";
         StatusIndex = -1;
         AppliedDate = null;
         _applying = false;
@@ -349,10 +371,12 @@ public sealed partial class PositionDrawerViewModel : ObservableObject
             var keepNotes = !resetText && previous is not null && previous.notes != Notes;
             var keepNext = !resetText && previous is not null && previous.nextAction != NextAction;
             var keepContact = !resetText && previous is not null && previous.contact != Contact;
+            var keepReason = !resetText && previous is not null && previous.passReason != PassReasonText;
             Detail = detail;
             if (!keepNotes) Notes = detail.notes;
             if (!keepNext) NextAction = detail.nextAction;
             if (!keepContact) Contact = detail.contact;
+            if (!keepReason) PassReasonText = detail.passReason;
             StatusIndex = IndexOfStatus(detail.row.status);
             AppliedDate = DateFormatting.ParseDay(detail.row.appliedAt) is { } day
                 ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeZoneInfo.Local.GetUtcOffset(day.ToDateTime(TimeOnly.MinValue)))
@@ -446,6 +470,13 @@ public sealed partial class PositionDrawerViewModel : ObservableObject
         await SaveAsync(new PositionPatch(contact: Contact));
     }
 
+    [RelayCommand]
+    private async Task SavePassReasonAsync()
+    {
+        if (Detail is not { } d || d.passReason == PassReasonText) return;
+        await SaveAsync(new PositionPatch(passReason: PassReasonText));
+    }
+
     /// <summary>
     /// Leaving the position (another selection, the page): save what was typed but not committed. Failures go to the
     /// window's banner, since the drawer is about to show something else.
@@ -456,8 +487,9 @@ public sealed partial class PositionDrawerViewModel : ObservableObject
         var patch = new PositionPatch(
             nextAction: d.nextAction != NextAction ? NextAction : null,
             contact: d.contact != Contact ? Contact : null,
-            notes: d.notes != Notes ? Notes : null);
-        if (patch.notes is null && patch.nextAction is null && patch.contact is null) return;
+            notes: d.notes != Notes ? Notes : null,
+            passReason: d.passReason != PassReasonText ? PassReasonText : null);
+        if (patch.notes is null && patch.nextAction is null && patch.contact is null && patch.passReason is null) return;
         try
         {
             var updated = await _core.UpdatePositionAsync(id, patch);
