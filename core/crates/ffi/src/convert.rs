@@ -7,7 +7,7 @@ use types::domain::{Comment, Document, DocumentRevision, Id};
 
 use crate::{
     AnswerRow, ApplicationRow, CaptureRow, CommentRow, CompanyRow, CoreError, DocumentRow, PositionRow,
-    PositionSkillRow, ProfileRow, RevisionRow, ScanRunRow, SkillRow, SnapshotRow,
+    PositionSkillRow, ProfileRow, RevisionRow, RunRow, ScanRunRow, SkillRow, SnapshotRow, StartedRun,
 };
 
 /// Parse one of the `types::domain` string enums, naming the field in the error.
@@ -171,12 +171,42 @@ pub fn application_row(a: model::services::ApplicationRow) -> ApplicationRow {
     }
 }
 
-pub fn scan_run_row(r: types::domain::ScanRun) -> Result<ScanRunRow, CoreError> {
+/// A scan run for the Scans page. Runs that never finished store `{}`: the counters read as zeros.
+pub fn scan_run_row(r: model::runs::Run) -> Result<ScanRunRow, CoreError> {
+    let summary: types::domain::ScanSummary = serde_json::from_value(r.summary.clone()).unwrap_or_default();
     Ok(ScanRunRow {
         id: r.id,
         started_at: fmt_dt(r.started_at),
         finished_at: r.finished_at.map(fmt_dt),
+        summary_json: json_string(&summary)?,
+        status: r.status.as_str().to_string(),
+        total: r.total,
+        done: r.done,
+        failed: r.failed,
+        error: r.error,
+    })
+}
+
+pub fn run_row(r: model::runs::Run) -> Result<RunRow, CoreError> {
+    Ok(RunRow {
+        id: r.id,
+        kind: r.kind.as_str().to_string(),
+        status: r.status.as_str().to_string(),
+        total: r.total,
+        done: r.done,
+        failed: r.failed,
+        started_at: fmt_dt(r.started_at),
+        finished_at: r.finished_at.map(fmt_dt),
+        cancel_requested: r.cancel_requested,
+        error: r.error,
         summary_json: json_string(&r.summary)?,
+    })
+}
+
+pub fn started_run(s: mcp::runs::StartRunOutput) -> Result<StartedRun, CoreError> {
+    Ok(StartedRun {
+        run: run_row(s.run)?,
+        already_running: s.already_running,
     })
 }
 

@@ -161,6 +161,18 @@ final class PreviewCore: CoreProviding {
 
     // MARK: scans and captures
     func listScanRuns(limit: UInt32) async throws -> [ScanRunRow] { Array(Fixtures.scanRuns.prefix(Int(limit))) }
+    func startScan() async throws -> StartedRun { StartedRun(run: Fixtures.runningScan, alreadyRunning: false) }
+    func startFetchDetails() async throws -> StartedRun {
+        var run = Fixtures.runningScan
+        run.kind = "details"
+        return StartedRun(run: run, alreadyRunning: false)
+    }
+    func activeRuns() async throws -> [RunRow] { [] }
+    func cancelRun(id: Int64) async throws -> RunRow {
+        var run = Fixtures.runningScan
+        run.cancelRequested = true
+        return run
+    }
     func listSnapshots(runId: Int64?, status: String?) async throws -> [SnapshotRow] {
         Fixtures.snapshots.filter { (runId == nil || $0.runId == runId) && (status == nil || $0.status == status) }
     }
@@ -293,10 +305,16 @@ enum Fixtures {
 
     static let scanRuns: [ScanRunRow] = [
         ScanRunRow(id: 12, startedAt: "2026-11-03T07:00:00.000000Z", finishedAt: "2026-11-03T07:04:31.000000Z",
-                   summaryJson: #"{"companies":84,"auto":61,"needs_review":19,"errors":4,"new_positions_auto":7}"#),
+                   summaryJson: #"{"companies":84,"auto":61,"needs_review":19,"errors":4,"new_positions_auto":7}"#,
+                   status: "finished", total: 84, done: 84, failed: 4, error: ""),
         ScanRunRow(id: 11, startedAt: "2026-11-02T07:00:00.000000Z", finishedAt: "2026-11-02T07:05:02.000000Z",
-                   summaryJson: #"{"companies":84,"auto":60,"needs_review":20,"errors":4,"new_positions_auto":2}"#),
+                   summaryJson: #"{"companies":84,"auto":60,"needs_review":20,"errors":4,"new_positions_auto":2}"#,
+                   status: "finished", total: 84, done: 84, failed: 4, error: ""),
     ]
+
+    static let runningScan = RunRow(id: 13, kind: "scan", status: "running", total: 84, done: 31, failed: 1,
+                                    startedAt: "2026-11-04T07:00:00.000000Z", finishedAt: nil,
+                                    cancelRequested: false, error: "", summaryJson: "{}")
 
     static let serverStatus = ServerStatus(running: true, port: 47831, token: "preview-token",
                                            mcpUrl: "http://127.0.0.1:47831/mcp")

@@ -66,3 +66,44 @@ public static class SnapshotStatusStyle
 
     public static string Label(string status) => Style(status).Label;
 }
+
+/// <summary>How the Scans page shows a background run and a scan's status (macOS RunDisplay).</summary>
+public static class RunDisplay
+{
+    /// <summary>"Scanning careers pages: 31 of 84", "Fetching descriptions: 10 of 50", "... · stopping".</summary>
+    public static string Title(RunRow run)
+    {
+        var what = run.kind == "details" ? "Fetching descriptions" : "Scanning careers pages";
+        var count = run.total > 0 ? $": {run.done} of {run.total}" : "";
+        return run.cancelRequested ? $"{what}{count} · stopping" : $"{what}{count}";
+    }
+
+    /// <summary>0-1, null when there is nothing to count (the bar then spins).</summary>
+    public static double? Fraction(RunRow run) => run.total > 0 ? Math.Min(1, (double)run.done / run.total) : null;
+
+    /// <summary>"1 page failed", "2 downloads failed", or "" when nothing failed.</summary>
+    public static string Detail(RunRow run)
+    {
+        if (run.failed <= 0) return "";
+        var noun = run.kind == "details" ? "download" : "page";
+        return run.failed == 1 ? $"1 {noun} failed" : $"{run.failed} {noun}s failed";
+    }
+
+    public static StatusStyle? Badge(string status) => status switch
+    {
+        "running" => new StatusStyle("Running", StatusTone.Progress),
+        "cancelled" => new StatusStyle("Stopped", StatusTone.Muted),
+        "failed" => new StatusStyle("Failed", StatusTone.Negative),
+        "interrupted" => new StatusStyle("Interrupted", StatusTone.Muted),
+        _ => null,
+    };
+
+    public static string BadgeHelp(string status) => status switch
+    {
+        "running" => "Still fetching pages",
+        "cancelled" => "Stopped before every company was fetched; what was fetched is saved",
+        "failed" => "Stopped by an error",
+        "interrupted" => "The app quit while this scan ran; what was fetched is saved",
+        _ => "",
+    };
+}

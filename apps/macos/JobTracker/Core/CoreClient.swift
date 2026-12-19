@@ -240,6 +240,18 @@ final class CoreClient: CoreProviding {
     func listScanRuns(limit: UInt32) async throws -> [ScanRunRow] {
         try await run { try $0.listScanRuns(limit: limit) }
     }
+    func startScan() async throws -> StartedRun {
+        try await run { try $0.startScan(companyIds: [], includeUnscrapable: false) }
+    }
+    func startFetchDetails() async throws -> StartedRun {
+        try await run { try $0.startFetchDetails(refetchThin: false, limit: 300) }
+    }
+    func activeRuns() async throws -> [RunRow] {
+        try await run { try $0.activeRuns() }
+    }
+    func cancelRun(id: Int64) async throws -> RunRow {
+        try await run { try $0.cancelRun(id: id) }
+    }
     func listSnapshots(runId: Int64?, status: String?) async throws -> [SnapshotRow] {
         try await run { try $0.listSnapshots(runId: runId, status: status) }
     }

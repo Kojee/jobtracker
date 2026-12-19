@@ -287,6 +287,39 @@ pub struct ScanRunRow {
     pub started_at: String,
     pub finished_at: Option<String>,
     pub summary_json: String,
+    /// running, finished, cancelled, failed or interrupted.
+    pub status: String,
+    /// Companies to fetch, and how many are done (failed ones included).
+    pub total: i64,
+    pub done: i64,
+    pub failed: i64,
+    pub error: String,
+}
+
+/// A background run (a scan or a description fetch) while or after it goes.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct RunRow {
+    pub id: i64,
+    /// scan or details.
+    pub kind: String,
+    /// running, finished, cancelled, failed or interrupted.
+    pub status: String,
+    pub total: i64,
+    pub done: i64,
+    pub failed: i64,
+    pub started_at: String,
+    pub finished_at: Option<String>,
+    /// Stop was asked; the items in flight still finish.
+    pub cancel_requested: bool,
+    pub error: String,
+    pub summary_json: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct StartedRun {
+    pub run: RunRow,
+    /// A run of this kind was already going: this is that one.
+    pub already_running: bool,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -766,10 +799,40 @@ impl Core {
     // -- scans and captures
     pub fn list_scan_runs(&self, limit: u32) -> Result<Vec<ScanRunRow>, CoreError> {
         let limit = usize::try_from(limit).unwrap_or(usize::MAX);
-        model::scans::list_runs(self.db(), limit)?
+        model::runs::list(self.db(), Some(types::domain::RunKind::Scan), None, limit)?
             .into_iter()
             .map(convert::scan_run_row)
             .collect()
+    }
+    /// Fetch careers pages in the background: every scannable company, or only `company_ids`. Returns at once; the
+    /// run's progress shows in `active_runs` and `list_scan_runs`. A scan already going comes back instead.
+    pub fn start_scan(&self, company_ids: Vec<i64>, include_unscrapable: bool) -> Result<StartedRun, CoreError> {
+        let input = types::mcp::ScanCompaniesInput {
+            company_ids,
+            include_unscrapable,
+        };
+        convert::started_run(mcp::runs::start_scan(&self.inner, input)?)
+    }
+    /// Download missing job descriptions in the background (`refetch_thin`: also retry ones with no job text).
+    pub fn start_fetch_details(&self, refetch_thin: bool, limit: u32) -> Result<StartedRun, CoreError> {
+        let input = types::mcp::FetchDetailsInput {
+            refetch_thin,
+            limit: Some(usize::try_from(limit).unwrap_or(usize::MAX)),
+            workers: Some(6),
+            ..Default::default()
+        };
+        convert::started_run(mcp::runs::start_fetch_details(&self.inner, input)?)
+    }
+    /// Runs still going, newest first.
+    pub fn active_runs(&self) -> Result<Vec<RunRow>, CoreError> {
+        model::runs::list(self.db(), None, Some(types::domain::RunStatus::Running), 10)?
+            .into_iter()
+            .map(convert::run_row)
+            .collect()
+    }
+    /// Ask a running run to stop after the items in flight.
+    pub fn cancel_run(&self, id: i64) -> Result<RunRow, CoreError> {
+        convert::run_row(model::runs::request_cancel(self.db(), id)?)
     }
     pub fn list_snapshots(&self, run_id: Option<i64>, status: Option<String>) -> Result<Vec<SnapshotRow>, CoreError> {
         let status = convert::opt_enum("status", status.as_deref(), SnapshotStatus::parse)?;

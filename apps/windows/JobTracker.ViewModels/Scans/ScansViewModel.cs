@@ -5,9 +5,10 @@ using CommunityToolkit.Mvvm.Input;
 namespace JobTracker.ViewModels.Scans;
 
 /// <summary>
-/// The Scans page (macOS ScansView): what the agent's <c>/scan</c> did. The last runs with their summaries, the
-/// pages of the selected run (or of every run) by snapshot status, and the browser-extension captures waiting for the
-/// next <c>/scan</c>. Nothing here starts a scan: the page tells the user which command to type in their agent.
+/// The Scans page (macOS ScansView). "Scan now" and "Fetch descriptions" start background runs (the same ones an
+/// agent's <c>/scan</c> starts), shown with a progress bar and Stop while they go. Below: the last runs with their
+/// summaries, the pages of the selected run (or of every run) by snapshot status, and the browser-extension captures
+/// waiting for the next <c>/scan</c>, which reads the pages that are not standard job boards.
 /// </summary>
 public sealed partial class ScansViewModel : ObservableObject
 {
@@ -26,6 +27,102 @@ public sealed partial class ScansViewModel : ObservableObject
     }
 
     internal IShell Shell { get; }
+
+    // ---- background runs
+
+    /// <summary>Scans and description fetches still going.</summary>
+    public ObservableCollection<ActiveRunViewModel> ActiveRuns { get; } = [];
+
+    public bool HasActiveRuns => ActiveRuns.Count > 0;
+    public bool IsScanning => ActiveRuns.Any(r => r.Kind == "scan");
+    public bool IsFetchingDetails => ActiveRuns.Any(r => r.Kind == "details");
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ScanNowCommand), nameof(FetchDescriptionsCommand))]
+    public partial bool IsStarting { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActionError))]
+    public partial string ActionError { get; set; } = "";
+
+    public bool HasActionError => ActionError.Length > 0;
+
+    public string ScanNowTooltip => IsScanning ? "A scan is running" : "Fetch every company's careers page";
+    public string FetchDescriptionsTooltip => IsFetchingDetails
+        ? "Descriptions are being fetched"
+        : "Download the job descriptions positions are still missing";
+
+    private bool CanScanNow() => !IsStarting && !IsScanning;
+    private bool CanFetchDescriptions() => !IsStarting && !IsFetchingDetails;
+
+    [RelayCommand(CanExecute = nameof(CanScanNow))]
+    private Task ScanNowAsync() => StartAsync("scan");
+
+    [RelayCommand(CanExecute = nameof(CanFetchDescriptions))]
+    private Task FetchDescriptionsAsync() => StartAsync("details");
+
+    private async Task StartAsync(string kind)
+    {
+        IsStarting = true;
+        try
+        {
+            var started = kind == "scan" ? await _core.StartScanAsync() : await _core.StartFetchDetailsAsync();
+            ActionError = "";
+            await LoadRunsAsync(quiet: true, select: kind == "scan" ? started.run.id : null);
+            await LoadSnapshotsAsync(quiet: true);
+        }
+        catch (Exception e)
+        {
+            ActionError = AppError.From(e).Message;
+        }
+        finally
+        {
+            IsStarting = false;
+        }
+    }
+
+    internal async Task StopAsync(ActiveRunViewModel run)
+    {
+        try
+        {
+            run.Update(await _core.CancelRunAsync(run.Id));
+        }
+        catch (Exception e)
+        {
+            ActionError = AppError.From(e).Message;
+        }
+    }
+
+    [RelayCommand]
+    private void DismissActionError() => ActionError = "";
+
+    private async Task LoadActiveRunsAsync()
+    {
+        try
+        {
+            var rows = await _core.ActiveRunsAsync();
+            // Update in place, so a progress bar moves instead of being rebuilt.
+            for (var i = ActiveRuns.Count - 1; i >= 0; i--)
+                if (rows.All(r => r.id != ActiveRuns[i].Id)) ActiveRuns.RemoveAt(i);
+            foreach (var row in rows)
+            {
+                if (ActiveRuns.FirstOrDefault(r => r.Id == row.id) is { } existing) existing.Update(row);
+                else ActiveRuns.Add(new ActiveRunViewModel(row, this));
+            }
+        }
+        catch (Exception e)
+        {
+            // The runs list below still loads; this only hides the progress bar.
+            ActionError = AppError.From(e).Message;
+        }
+        OnPropertyChanged(nameof(HasActiveRuns));
+        OnPropertyChanged(nameof(IsScanning));
+        OnPropertyChanged(nameof(IsFetchingDetails));
+        OnPropertyChanged(nameof(ScanNowTooltip));
+        OnPropertyChanged(nameof(FetchDescriptionsTooltip));
+        ScanNowCommand.NotifyCanExecuteChanged();
+        FetchDescriptionsCommand.NotifyCanExecuteChanged();
+    }
 
     // ---- runs
 
@@ -56,7 +153,12 @@ public sealed partial class ScansViewModel : ObservableObject
     public bool HasNoSelectedRun => SelectedRun is null;
     public string DetailTitle => SelectedRun?.Title ?? "All runs";
     public string DetailSubtitle => SelectedRun?.TimesText ?? "Select a run to see its summary and only its pages.";
-    public ScanRunMetrics Metrics => SelectedRun is { } run ? ScanRunMetrics.From(run.Summary) : ScanRunMetrics.Empty;
+    public ScanRunMetrics Metrics => SelectedRun switch
+    {
+        { IsRunning: true } run => ScanRunMetrics.Running(run.Row),
+        { } run => ScanRunMetrics.From(run.Summary),
+        null => ScanRunMetrics.Empty,
+    };
 
     partial void OnSelectedItemChanged(object? value) => _ = LoadSnapshotsAsync();
 
@@ -143,10 +245,11 @@ public sealed partial class ScansViewModel : ObservableObject
         await LoadCapturesAsync();
     }
 
-    private async Task LoadRunsAsync(bool quiet = false)
+    /// <summary><paramref name="select"/>: a run to select once loaded (a scan just started).</summary>
+    private async Task LoadRunsAsync(bool quiet = false, long? select = null)
     {
         IsLoadingRuns = !quiet;
-        var selectedId = SelectedRun?.Id;
+        var selectedId = select ?? SelectedRun?.Id;
         var hadSelection = selectedId is not null || !_runsLoaded;
         try
         {
@@ -179,6 +282,7 @@ public sealed partial class ScansViewModel : ObservableObject
         }
         OnPropertyChanged(nameof(ShowEmpty));
         OnPropertyChanged(nameof(ShowContent));
+        await LoadActiveRunsAsync();
     }
 
     private bool _suppressSnapshotLoad;

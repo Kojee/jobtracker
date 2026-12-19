@@ -92,10 +92,15 @@ public static class Fixtures
     public static readonly IReadOnlyList<ScanRunRow> ScanRuns =
     [
         new(12, "2026-11-03T07:00:00.000000Z", "2026-11-03T07:04:31.000000Z",
-            """{"companies":84,"auto":61,"needs_review":19,"errors":4,"new_positions_auto":7}"""),
+            """{"companies":84,"auto":61,"needs_review":19,"errors":4,"new_positions_auto":7}""",
+            "finished", 84, 84, 4, ""),
         new(11, "2026-11-02T07:00:00.000000Z", "2026-11-02T07:05:02.000000Z",
-            """{"companies":84,"auto":60,"needs_review":20,"errors":4,"new_positions_auto":2}"""),
+            """{"companies":84,"auto":60,"needs_review":20,"errors":4,"new_positions_auto":2}""",
+            "finished", 84, 84, 4, ""),
     ];
+
+    public static readonly RunRow RunningScan = new(13, "scan", "running", 84, 31, 1, "2026-11-04T07:00:00.000000Z", null,
+        false, "", "{}");
 
     public static readonly ServerStatus ServerStatus = new(true, 47831, "fake-token", "http://127.0.0.1:47831/mcp");
 
