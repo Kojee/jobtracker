@@ -48,9 +48,9 @@ fn scan_ashby_company_upserts_positions_with_an_auto_snapshot() {
     let id = company(&core, "Dust", "https://jobs.ashbyhq.com/dust");
 
     let out = call(&core, "scan_companies", json!({}));
-    assert_eq!(out["summary"]["companies"], 1);
-    assert_eq!(out["summary"]["auto"], 1);
-    assert_eq!(out["summary"]["needs_review"], 0);
+    assert_eq!(out["run"]["summary"]["companies"], 1);
+    assert_eq!(out["run"]["summary"]["auto"], 1);
+    assert_eq!(out["run"]["summary"]["needs_review"], 0);
     let r = &out["results"][0];
     assert_eq!(r["status"], "auto");
     assert_eq!(r["adapter"], "ashby");
@@ -60,9 +60,10 @@ fn scan_ashby_company_upserts_positions_with_an_auto_snapshot() {
     assert!(r["new"].as_u64().unwrap_or(0) > 0);
     assert!(r.get("snapshot_id").is_none());
     assert_eq!(out["snapshots_to_review"], json!([]));
-    assert_eq!(out["summary"]["new_positions_auto"], r["new"]);
+    assert_eq!(out["run"]["summary"]["new_positions_auto"], r["new"]);
 
-    let snaps = model::scans::list_snapshots(&core.db, Some(out["run_id"].as_i64().unwrap_or(0)), None).expect("snaps");
+    let snaps =
+        model::scans::list_snapshots(&core.db, Some(out["run"]["id"].as_i64().unwrap_or(0)), None).expect("snaps");
     assert_eq!(snaps.len(), 1);
     assert_eq!(snaps[0].snapshot.status, SnapshotStatus::Auto);
     assert_eq!(snaps[0].snapshot.adapter, "ashby");
@@ -84,9 +85,9 @@ fn generic_page_becomes_a_needs_review_snapshot_and_errors_are_recorded() {
     let broken = company(&core, "Broken", "https://broken.example/jobs");
 
     let out = call(&core, "scan_companies", Value::Null);
-    assert_eq!(out["summary"]["companies"], 2);
-    assert_eq!(out["summary"]["needs_review"], 1);
-    assert_eq!(out["summary"]["errors"], 1);
+    assert_eq!(out["run"]["summary"]["companies"], 2);
+    assert_eq!(out["run"]["summary"]["needs_review"], 1);
+    assert_eq!(out["run"]["summary"]["errors"], 1);
     let review = &out["snapshots_to_review"][0];
     assert_eq!(review["company_id"], acme);
     assert_eq!(review["status"], "needs_review");
@@ -388,27 +389,33 @@ fn fetch_details_saves_improved_descriptions() {
     );
 
     let out = call(&core, "fetch_details", Value::Null);
-    let arr = out.as_array().expect("array");
+    assert_eq!(out["run"]["status"], "finished", "{out}");
+    assert_eq!(out["run"]["kind"], "details");
+    assert_eq!(out["run"]["summary"], json!({"positions": 2, "saved": 1, "failed": 1}));
+    let arr = out["results"].as_array().expect("array");
     assert_eq!(arr.len(), 2, "{out}");
     let done = arr.iter().find(|r| r["title"] == "Backend Engineer").expect("done");
     assert_eq!(done["saved"], true);
     assert_eq!(done["job_text"], true);
     assert!(done["chars"].as_u64().unwrap_or(0) > 0);
-    assert!(arr.iter().any(|r| r.get("error").is_some() && r.get("id").is_none()));
+    let gone = arr.iter().find(|r| r.get("error").is_some()).expect("failed one");
+    assert_eq!(gone["title"], "Gone");
+    assert!(gone["id"].is_i64() && gone["seq"].is_i64());
     let id = done["id"].as_i64().expect("id");
     let p = positions::get(&core.db, id).expect("position");
     assert!(p.description.contains("Responsibilities"));
 
     // Now it has a description: no longer a candidate unless refetch_thin, and "already here" is thin.
     let out = call(&core, "fetch_details", json!({"position_ids": [id]}));
-    assert_eq!(out, json!([]));
+    assert_eq!(out["results"], json!([]));
+    assert_eq!(out["run"]["total"], 0);
     let out = call(&core, "fetch_details", json!({"refetch_thin": true, "limit": 10}));
-    let titles: Vec<&str> = out
+    let titles: Vec<&str> = out["results"]
         .as_array()
         .map(|a| a.iter().filter_map(|r| r["title"].as_str()).collect())
         .unwrap_or_default();
     assert!(!titles.contains(&"Backend Engineer"), "{out}");
-    assert_eq!(out.as_array().map(Vec::len), Some(2), "{out}");
+    assert_eq!(titles.len(), 2, "{out}");
 }
 
 #[test]

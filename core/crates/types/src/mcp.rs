@@ -12,8 +12,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::domain::{Company, Id, LatexError, QuestionAnswer, ScanSummary};
-use crate::filters::ScanFilters;
+use crate::domain::{Company, Id, LatexError, QuestionAnswer};
 use crate::scrape::Job;
 
 fn is_false(b: &bool) -> bool {
@@ -77,13 +76,36 @@ pub struct ScanCompanyResult {
     pub counts: Option<UpsertCounts>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
-pub struct ScanCompaniesOutput {
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct GetRunInput {
     pub run_id: Id,
-    pub summary: ScanSummary,
-    pub filters: ScanFilters,
-    pub results: Vec<ScanCompanyResult>,
-    pub snapshots_to_review: Vec<ScanCompanyResult>,
+    /// Hold the answer up to this many seconds (at most 25) until a new result arrives or the run ends.
+    #[serde(default)]
+    pub wait_seconds: Option<u64>,
+    /// Only results with a `seq` above this: the `next_after` of the previous answer.
+    #[serde(default)]
+    pub after: Option<Id>,
+    /// At most this many results. Default 200.
+    #[serde(default)]
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ListRunsInput {
+    /// scan or details.
+    #[serde(default)]
+    pub kind: Option<String>,
+    /// running, finished, cancelled, failed or interrupted.
+    #[serde(default)]
+    pub status: Option<String>,
+    /// Default 20.
+    #[serde(default)]
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct CancelRunInput {
+    pub run_id: Id,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -261,6 +283,8 @@ pub enum FetchDetailResult {
         saved: bool,
     },
     Failed {
+        id: Id,
+        title: String,
         error: String,
     },
 }

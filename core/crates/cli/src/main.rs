@@ -173,14 +173,14 @@ fn main() -> anyhow::Result<()> {
         Cmd::Scan {
             company,
             include_unscrapable,
-        } => tool(
+        } => run_to_end(
             &core,
-            "scan_companies",
+            "start_scan",
             json!({"company_ids": company, "include_unscrapable": include_unscrapable}),
         )?,
-        Cmd::Details { limit, refetch_thin } => tool(
+        Cmd::Details { limit, refetch_thin } => run_to_end(
             &core,
-            "fetch_details",
+            "start_fetch_details",
             json!({"limit": limit, "refetch_thin": refetch_thin}),
         )?,
         Cmd::ExportMatches { all, position, limit } => tool(
@@ -232,6 +232,19 @@ fn main() -> anyhow::Result<()> {
 fn tool(core: &mcp::Core, name: &str, input: Value) -> anyhow::Result<Value> {
     eprintln!("tool {name}");
     Ok(mcp::call_tool(core, name, input)?)
+}
+
+/// Start a background run with `start_tool` and wait for it to end (the process must outlive the run): the
+/// final `get_run` answer, with every result.
+fn run_to_end(core: &mcp::Core, start_tool: &str, input: Value) -> anyhow::Result<Value> {
+    let started = tool(core, start_tool, input)?;
+    let id = started["run"]["id"]
+        .as_i64()
+        .ok_or_else(|| anyhow::anyhow!("{start_tool} returned no run id"))?;
+    if started["already_running"] == true {
+        eprintln!("run {id} was already running: waiting for it");
+    }
+    Ok(serde_json::to_value(mcp::runs::wait_until_done(core, id)?)?)
 }
 
 /// The `status` tool; falls back to `model::services::stats` while the tool is not registered yet.

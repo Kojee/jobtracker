@@ -24,6 +24,7 @@ pub mod companies;
 pub mod documents;
 pub mod positions;
 pub mod profile;
+pub mod runs;
 pub mod scans;
 pub mod services;
 pub mod settings;
@@ -38,6 +39,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
     ("0002_soft_delete", include_str!("../migrations/0002_soft_delete.sql")),
     ("0003_change_log", include_str!("../migrations/0003_change_log.sql")),
     ("0004_pass_reason", include_str!("../migrations/0004_pass_reason.sql")),
+    ("0005_runs", include_str!("../migrations/0005_runs.sql")),
 ];
 
 #[derive(Clone)]

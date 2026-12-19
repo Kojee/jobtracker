@@ -18,6 +18,7 @@ pub mod match_tools;
 pub mod ops;
 pub mod prompts;
 pub mod records;
+pub mod runs;
 pub mod scan;
 
 /// Shared handle every tool receives.
@@ -135,6 +136,7 @@ where
 /// Every tool, in the order prompts use them. Names must match `TOOL_NAMES`.
 pub fn tools() -> Vec<Tool> {
     let mut all = scan::tools();
+    all.extend(runs::tools());
     all.extend(match_tools::tools());
     all.extend(docs_tools::tools());
     all.extend(records::tools());
@@ -172,6 +174,11 @@ pub const TOOL_NAMES: &[&str] = &[
     "skip_capture",
     "fetch_details",
     "status",
+    "start_scan",
+    "start_fetch_details",
+    "get_run",
+    "list_runs",
+    "cancel_run",
     "export_matches",
     "apply_matches",
     "export_skills",
