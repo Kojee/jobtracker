@@ -81,7 +81,8 @@ foreach ($shot in $shots) {
         New-Item -ItemType Directory $folder | Out-Null
     }
     # A shot that leaves no picture is tried once more: on the CI runner the editor window's render now and then
-    # never completes (editor-diff, since at least 2026-12-18), and a second launch has produced it.
+    # never completes (editor-diff, since at least 2026-12-18). A shot left on screen falls back to its screen
+    # capture after that (below).
     foreach ($try in 1..2) {
         if ($try -gt 1) { Write-Warning "$name`: no snapshot, trying once more" }
         $arguments = @('--data-dir', "`"$folder`"", '--snapshot', "`"$png`"", '--snapshot-delay', $wait, '--no-server')
@@ -104,6 +105,12 @@ foreach ($shot in $shots) {
             $process.WaitForExit()
         }
         if (Test-Path $png) { break }
+    }
+    $screen = Join-Path $OutDir "$name.screen.png"
+    if (-not (Test-Path $png) -and $shot.Screen -and (Test-Path $screen)) {
+        # The app could not render its own picture, but the screen shows the same window.
+        Write-Warning "$name`: the app's render did not finish twice; using its screen capture"
+        Copy-Item $screen $png
     }
     if (Test-Path $png) { Write-Host "$name`: ok ($((Get-Item $png).Length) bytes)" }
     else { Write-Warning "$name`: NO SNAPSHOT (exit code $($process.ExitCode))"; $failed += $name }

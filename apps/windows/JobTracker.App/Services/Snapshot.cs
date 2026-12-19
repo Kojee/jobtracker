@@ -56,7 +56,12 @@ public static class Snapshot
     {
         if (window.Content is not FrameworkElement root) throw new InvalidOperationException("the window has no content");
         var bitmap = new RenderTargetBitmap();
-        await bitmap.RenderAsync(root);
+        // On the CI runner the render of the editor's longest diff now and then never completes; give up with a
+        // logged reason instead of waiting until the script kills the app.
+        var render = bitmap.RenderAsync(root).AsTask();
+        if (await Task.WhenAny(render, Task.Delay(TimeSpan.FromSeconds(20))) != render)
+            throw new TimeoutException("the render did not finish within 20 s");
+        await render;
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
 
         using var stream = new InMemoryRandomAccessStream();
