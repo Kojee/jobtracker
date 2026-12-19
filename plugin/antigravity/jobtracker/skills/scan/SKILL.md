@@ -24,8 +24,8 @@ are tracked), add it with `create_company` `{"name": "...", "careers_url": "<pag
 (`website` and `notes` optional). A name already in the tracker comes back with `created: false` and is left as it
 was. Then scan the new ones with `start_scan` `{"company_ids": [<id>, ...]}`.
 
-Follow the run with `get_run` `{"run_id": <id>, "wait_seconds": 20, "after": <next_after>}` (no `after` the first
-time). Each answer brings the `results` finished since the last one (pass its `next_after` the next time), the
+Follow the run with `get_run` `{"run_id": <id>, "wait_seconds": 20, "after": <next_after>}` (the first time,
+`next_after` is the one `start_scan` returned). Each answer brings the `results` finished since the last one (pass its `next_after` the next time), the
 run's progress (`done` of `total`), `snapshots_to_review` (this run's pages still waiting for you) and `filters`
 (title keywords, excluded title keywords, allowed locations, excluded locations). Review pages as they arrive
 (step 2) between calls: you don't need to wait for the whole scan. The run is over when `run.status` is no longer

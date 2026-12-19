@@ -38,6 +38,8 @@ pub struct StartRunOutput {
     pub run: Run,
     /// A run of this kind was already going: this is that run, not a new one with your parameters.
     pub already_running: bool,
+    /// Pass as get_run's `after` for the first time: 0, so every result of the run comes back.
+    pub next_after: Id,
     /// The active scan filters (scans only), to apply while reviewing pages.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub filters: Option<ScanFilters>,
@@ -126,6 +128,7 @@ fn start_scan(core: &Core, input: ScanCompaniesInput) -> Result<StartRunOutput> 
     Ok(StartRunOutput {
         run: runs::get(&core.db, run.id)?,
         already_running,
+        next_after: 0,
         filters: Some(filters),
     })
 }
@@ -141,6 +144,7 @@ fn start_fetch_details(core: &Core, input: FetchDetailsInput) -> Result<StartRun
     Ok(StartRunOutput {
         run: runs::get(&core.db, run.id)?,
         already_running,
+        next_after: 0,
         filters: None,
     })
 }

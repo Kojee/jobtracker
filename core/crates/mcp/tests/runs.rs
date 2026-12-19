@@ -132,6 +132,7 @@ fn a_scan_runs_in_the_background_and_pages_can_be_reviewed_while_it_goes() {
         "start_scan waited for the fetch"
     );
     assert_eq!(out["already_running"], false);
+    assert_eq!(out["next_after"], 0);
     assert_eq!(out["run"]["kind"], "scan");
     assert_eq!(out["run"]["status"], "running");
     assert_eq!(out["run"]["total"], 2);
