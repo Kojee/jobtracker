@@ -37,6 +37,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
     ("0001_initial", include_str!("../migrations/0001_initial.sql")),
     ("0002_soft_delete", include_str!("../migrations/0002_soft_delete.sql")),
     ("0003_change_log", include_str!("../migrations/0003_change_log.sql")),
+    ("0004_pass_reason", include_str!("../migrations/0004_pass_reason.sql")),
 ];
 
 #[derive(Clone)]

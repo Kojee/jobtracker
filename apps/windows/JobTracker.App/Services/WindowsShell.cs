@@ -118,6 +118,58 @@ public sealed class WindowsShell : IShell
         }
     }
 
+    public async Task<string?> AskPassReasonAsync(string title)
+    {
+        var text = new TextBox
+        {
+            PlaceholderText = "Why not? e.g. France-only remote",
+            TextWrapping = TextWrapping.Wrap,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, "Why not interested");
+        var picks = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemHeight = 36 };
+        var toggles = new List<Microsoft.UI.Xaml.Controls.Primitives.ToggleButton>();
+        void Sync()
+        {
+            var on = PassReason.Picks(text.Text);
+            foreach (var t in toggles) t.IsChecked = on.Contains((string)t.Content);
+        }
+        foreach (var pick in PassReason.QuickPicks)
+        {
+            var toggle = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Content = pick, Margin = new Thickness(0, 0, 4, 4) };
+            toggle.Click += (_, _) =>
+            {
+                text.Text = PassReason.Toggling(pick, text.Text);
+                Sync();
+            };
+            toggles.Add(toggle);
+            picks.Children.Add(toggle);
+        }
+        text.TextChanged += (_, _) => Sync();
+        var content = new StackPanel { Spacing = 8, MinWidth = 380 };
+        content.Children.Add(new TextBlock
+        {
+            Text = "Saying why helps /match score positions like this one lower.",
+            TextWrapping = TextWrapping.Wrap,
+        });
+        content.Children.Add(picks);
+        content.Children.Add(text);
+        var dialog = new ContentDialog
+        {
+            Title = $"Not interested in {title}?",
+            Content = content,
+            PrimaryButtonText = "Not interested",
+            SecondaryButtonText = "Skip",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        return await ShowDialogAsync(dialog) switch
+        {
+            ContentDialogResult.Primary => text.Text.Trim(),
+            ContentDialogResult.Secondary => "",
+            _ => null,
+        };
+    }
+
     /// <summary>Show a custom dialog (a form) on the active window, one at a time. Returns the dialog's result.</summary>
     public async Task<ContentDialogResult> ShowDialogAsync(ContentDialog dialog)
     {

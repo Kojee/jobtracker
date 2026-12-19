@@ -14,6 +14,7 @@ struct ApplyView: View {
     @State private var busy: Int64?
     @State private var writeError: AppError?
     @State private var confirmApplied: PositionRow?
+    @State private var askPassReason: PositionRow?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -57,6 +58,11 @@ struct ApplyView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("This freezes the CV and cover letter as the sent versions.")
+        }
+        .sheet(item: $askPassReason) { row in
+            PassReasonSheet(title: "\(row.title) at \(row.companyName)") { reason in
+                Task { await setStatus(row, "not_interested", passReason: reason) }
+            }
         }
         .task { await reload() }
         .onChange(of: core.dataVersion) { _, _ in Task { await reload(quiet: true) } }
@@ -102,7 +108,7 @@ struct ApplyView: View {
                                   isSelected: selection == row.id, isBusy: busy == row.id,
                                   onSelect: { selection = row.id; focused = true },
                                   onMarkApplied: { selection = row.id; confirmApplied = row },
-                                  onNotInterested: { Task { await setStatus(row, "not_interested") } })
+                                  onNotInterested: { askPassReason = row })
                             .id(row.id)
                     }
                 }
@@ -157,12 +163,13 @@ struct ApplyView: View {
         }
     }
 
-    private func setStatus(_ row: PositionRow, _ status: String) async {
+    private func setStatus(_ row: PositionRow, _ status: String, passReason: String? = nil) async {
         busy = row.id
         defer { busy = nil }
         do {
             var patch = PositionPatch()
             patch.status = status
+            patch.passReason = passReason
             _ = try await core.updatePosition(id: row.id, patch: patch)
             selection = ApplySelection.afterRemoving(row.id, from: rows.map(\.id))
             rows.removeAll { $0.id == row.id }

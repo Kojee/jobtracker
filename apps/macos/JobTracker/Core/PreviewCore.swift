@@ -235,6 +235,7 @@ enum Fixtures {
                        externalId: "\(row.id)", matchRationale: "Strong overlap with agent tooling and Rust.",
                        nextAction: "", contact: "", notes: "", interviewedAt: nil, rejectedAt: nil, closedAt: nil,
                        prepNote: row.preparedAt == nil ? "" : "Lead with the MCP server work.",
+                       passReason: row.status == "not_interested" ? "Location: France-only remote" : "",
                        prepAnswersJson: "[]",
                        comments: [CommentRow(id: 1, text: "Referral from a former colleague", createdAt: now)],
                        skills: [PositionSkillRow(skillId: 1, name: "Rust", level: "proficient", required: true),

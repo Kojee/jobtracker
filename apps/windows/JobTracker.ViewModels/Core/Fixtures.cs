@@ -40,7 +40,8 @@ public static class Fixtures
         "We are looking for an engineer to build tools that make agents useful.\n\n"
             + "You will work across Rust and Python services.",
         row.id.ToString(), "Strong overlap with agent tooling and Rust.", "", "", "", null, null, null,
-        row.preparedAt is null ? "" : "Lead with the MCP server work.", "[]",
+        row.preparedAt is null ? "" : "Lead with the MCP server work.",
+        "", "[]",
         [new CommentRow(1, "Referral from a former colleague", Now)],
         [new PositionSkillRow(1, "Rust", "proficient", true), new PositionSkillRow(2, "Kubernetes", "none", false)]);
 

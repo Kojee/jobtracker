@@ -154,6 +154,7 @@ pub fn update_positions(core: &Core, actor: Actor, ids: &[Id], patch: &PositionP
             ("is_open", patch.is_open.is_some()),
             ("prep_note", patch.prep_note.is_some()),
             ("prep_answers", patch.prep_answers.is_some()),
+            ("pass_reason", patch.pass_reason.is_some()),
         ]);
         let status = patch
             .status

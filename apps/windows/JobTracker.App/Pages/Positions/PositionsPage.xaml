@@ -8,6 +8,7 @@
     xmlns:controls="using:JobTracker.UI.Controls"
     xmlns:ui="using:JobTracker.UI"
     xmlns:vm="using:JobTracker.ViewModels.Positions"
+    xmlns:jt="using:JobTracker"
     NavigationCacheMode="Enabled">
 
     <Page.Resources>
@@ -511,6 +512,7 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
                                 <TextBlock Grid.Row="0" Text="Status" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
@@ -522,8 +524,42 @@
                                     SelectedIndex="{x:Bind ViewModel.Drawer.StatusIndex, Mode=TwoWay}"
                                     AutomationProperties.Name="Status" />
 
-                                <TextBlock Grid.Row="1" Text="Applied" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
-                                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource SpacingXs}">
+                                <TextBlock
+                                    Grid.Row="1"
+                                    Text="Why not"
+                                    Style="{StaticResource PositionsDrawerLabelTextStyle}"
+                                    Visibility="{x:Bind ViewModel.Drawer.ShowPassReason, Mode=OneWay}" />
+                                <StackPanel
+                                    Grid.Row="1"
+                                    Grid.Column="1"
+                                    Spacing="{StaticResource SpacingXs}"
+                                    Visibility="{x:Bind ViewModel.Drawer.ShowPassReason, Mode=OneWay}"
+                                    ToolTipService.ToolTip="Read by /match, so positions like this one score lower">
+                                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Drawer.PassReasonPicks}">
+                                        <ItemsRepeater.Layout>
+                                            <UniformGridLayout MinItemWidth="88" MinColumnSpacing="4" MinRowSpacing="4" ItemsStretch="Fill" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="jt:PassReasonPick">
+                                                <ToggleButton
+                                                    HorizontalAlignment="Stretch"
+                                                    Content="{x:Bind Label}"
+                                                    IsChecked="{x:Bind IsOn, Mode=TwoWay}" />
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                    <TextBox
+                                        x:Name="PassReasonBox"
+                                        PlaceholderText="Why not? e.g. France-only remote"
+                                        TextWrapping="Wrap"
+                                        Text="{x:Bind ViewModel.Drawer.PassReasonText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        LostFocus="PassReasonBox_LostFocus"
+                                        KeyDown="PassReasonBox_KeyDown"
+                                        AutomationProperties.Name="Why not interested" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="2" Text="Applied" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource SpacingXs}">
                                     <CalendarDatePicker
                                         MinWidth="170"
                                         PlaceholderText="Not applied"
@@ -544,26 +580,26 @@
                                         ToolTipService.ToolTip="Set the application date to today" />
                                 </StackPanel>
 
-                                <TextBlock Grid.Row="2" Text="Interviewed" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <TextBlock Grid.Row="3" Text="Interviewed" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
                                 <TextBlock
-                                    Grid.Row="2"
+                                    Grid.Row="3"
                                     Grid.Column="1"
                                     Text="{x:Bind ViewModel.Drawer.InterviewedText, Mode=OneWay}"
                                     VerticalAlignment="Center"
                                     ToolTipService.ToolTip="Set when the status changes to Interviewed" />
 
-                                <TextBlock Grid.Row="3" Text="Rejected" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <TextBlock Grid.Row="4" Text="Rejected" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
                                 <TextBlock
-                                    Grid.Row="3"
+                                    Grid.Row="4"
                                     Grid.Column="1"
                                     Text="{x:Bind ViewModel.Drawer.RejectedText, Mode=OneWay}"
                                     VerticalAlignment="Center"
                                     ToolTipService.ToolTip="Set when the status changes to Rejected" />
 
-                                <TextBlock Grid.Row="4" Text="Next action" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <TextBlock Grid.Row="5" Text="Next action" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
                                 <TextBox
                                     x:Name="NextActionBox"
-                                    Grid.Row="4"
+                                    Grid.Row="5"
                                     Grid.Column="1"
                                     PlaceholderText="e.g. follow up on Friday"
                                     Text="{x:Bind ViewModel.Drawer.NextAction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -571,10 +607,10 @@
                                     KeyDown="NextActionBox_KeyDown"
                                     AutomationProperties.Name="Next action" />
 
-                                <TextBlock Grid.Row="5" Text="Contact" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
+                                <TextBlock Grid.Row="6" Text="Contact" Style="{StaticResource PositionsDrawerLabelTextStyle}" />
                                 <TextBox
                                     x:Name="ContactBox"
-                                    Grid.Row="5"
+                                    Grid.Row="6"
                                     Grid.Column="1"
                                     PlaceholderText="Recruiter or referrer"
                                     Text="{x:Bind ViewModel.Drawer.Contact, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

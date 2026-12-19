@@ -8,13 +8,15 @@ use serde::Deserialize;
 use types::mcp::{
     ApplyMatchesInput, ApplyMatchesOutput, ApplyProfileInput, ApplyProfileOutput, ApplySkillsInput, ApplySkillsOutput,
     ExportMatchesInput, ExportMatchesOutput, ExportProfileOutput, ExportSkillsInput, ExportSkillsOutput,
-    ListSkillsInput, ListSkillsOutput, MatchPosition, SkillStats, SkillsPosition,
+    ListSkillsInput, ListSkillsOutput, MatchDecision, MatchPosition, SkillStats, SkillsPosition,
 };
 use types::Result;
 
 use crate::{tool, Core, Tool};
 
 const DEFAULT_LIMIT: usize = 40;
+/// How many of the user's decisions `export_matches` returns.
+const DECISIONS_LIMIT: usize = 80;
 const MATCH_MAX_DESC: usize = 6000;
 const SKILLS_MAX_DESC: usize = 12000;
 
@@ -33,7 +35,9 @@ pub fn tools() -> Vec<Tool> {
             "Profile, preferences, projects and a batch of open positions to score (newest first). Default: \
              unscored or stale-scored positions, excluding rejected/not interested; `all` re-scores every open \
              position, `position_ids` picks specific ones; `limit` default 40, `max_desc` default 6000 chars. \
-             `cv_text` is only filled when the structured profile is empty.",
+             `cv_text` is only filled when the structured profile is empty. `decisions` lists the positions the \
+             user passed on (with their `reason`) or pursued, to calibrate against; `skip_decisions` leaves it \
+             out on later batches.",
             export_matches,
         )
         .read_only(),
@@ -113,8 +117,25 @@ fn export_matches(core: &Core, input: ExportMatchesInput) -> Result<ExportMatche
             }
         })
         .collect();
+    let decisions = if input.skip_decisions {
+        Vec::new()
+    } else {
+        model::services::match_decisions(&core.db, DECISIONS_LIMIT)?
+            .into_iter()
+            .map(|item| MatchDecision {
+                id: item.position.id,
+                company: item.company_name,
+                title: item.position.title,
+                location: item.position.location,
+                status: item.position.status.as_str().to_string(),
+                score: item.position.match_score,
+                reason: item.position.pass_reason,
+            })
+            .collect()
+    };
     let profile_empty = model::profile::data_is_empty(&profile.data);
     Ok(ExportMatchesOutput {
+        decisions,
         profile_version: profile.version,
         cv_text: if profile_empty { profile.cv_text } else { String::new() },
         profile: profile.data,
