@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Condvar, Mutex};
 
 use model::captures::{self, CapturePatch};
@@ -14,17 +14,20 @@ use model::scans::{self, NewSnapshot, SnapshotPatch};
 use model::{positions, profile, services};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use types::domain::{CaptureStatus, Company, Id, Position, ScanSummary, ScrapeStatus, SnapshotStatus, Source};
+use types::domain::{
+    CaptureStatus, Company, Id, Position, RunStatus, ScanSummary, ScrapeStatus, SnapshotStatus, Source,
+};
 use types::mcp::{
     ApplyCaptureInput, ApplyCaptureOutput, ApplyScanInput, ApplyScanOutput, CaptureSummary, CreateCompanyInput,
     CreateCompanyOutput, FetchDetailResult, FetchDetailsInput, GetCaptureTextInput, GetSnapshotTextInput,
-    ScanCompaniesInput, ScanCompaniesOutput, ScanCompanyResult, ScanResultStatus, SkipCaptureInput, StatusOutput,
-    TextChunk, UpdateCompanyInput, UpdateCompanyOutput,
+    ScanCompaniesInput, ScanCompanyResult, ScanResultStatus, SkipCaptureInput, StatusOutput, TextChunk,
+    UpdateCompanyInput, UpdateCompanyOutput,
 };
 use types::scrape::{FetchContext, FetchResult};
 use types::{Error, Result};
 
 use crate::ops::{self, Actor};
+use crate::runs::{fetch_details, scan_companies};
 use crate::{tool, Core, Tool};
 
 /// Companies fetched in parallel by `scan_companies`.
@@ -51,9 +54,9 @@ pub fn tools() -> Vec<Tool> {
     vec![
         tool(
             "scan_companies",
-            "Fetch the careers page of every scannable company (or only `company_ids`; `include_unscrapable` also \
-             retries unscrapable ones). ATS boards are parsed and upserted automatically; other pages come back in \
-             `snapshots_to_review` with a `snapshot_id` to read with get_snapshot_text and record with apply_scan.",
+            "Older form of start_scan + get_run: starts a scan (or joins the running one), waits up to 20 s and \
+             answers like get_run. `run.status` running means it goes on in the background: follow it with get_run. \
+             Pages to read are in `snapshots_to_review` (get_snapshot_text, then apply_scan).",
             scan_companies,
         ),
         tool(
@@ -113,9 +116,8 @@ pub fn tools() -> Vec<Tool> {
         ),
         tool(
             "fetch_details",
-            "Download the detail page of open positions that have a URL but no description (`refetch_thin` also \
-             retries descriptions with no recognisable job text), optionally only `position_ids` / `company_ids`, \
-             at most `limit` (default 50). Saves the text when it improves on the stored description.",
+            "Older form of start_fetch_details + get_run: starts downloading descriptions (or joins the running \
+             run), waits up to 20 s and answers like get_run; a run still running goes on in the background.",
             fetch_details,
         ),
         tool(
@@ -130,29 +132,46 @@ pub fn tools() -> Vec<Tool> {
 
 // --------------------------------------------------------------------------------------- scan_companies
 
-fn scan_companies(core: &Core, input: ScanCompaniesInput) -> Result<ScanCompaniesOutput> {
+/// What `start_scan` prepares before returning: the companies to fetch, their stale snapshots superseded.
+pub(crate) struct ScanPlan {
+    pub companies: Vec<Company>,
+    pub filters: types::filters::ScanFilters,
+}
+
+pub(crate) fn plan_scan(core: &Core, input: &ScanCompaniesInput) -> Result<ScanPlan> {
     let db = &core.db;
-    let filters = profile::scan_filters(db)?;
-    let companies = companies::list_scannable(db, &input.company_ids, input.include_unscrapable)?;
-    let run = scans::create_run(db)?;
+    Ok(ScanPlan {
+        filters: profile::scan_filters(db)?,
+        companies: companies::list_scannable(db, &input.company_ids, input.include_unscrapable)?,
+    })
+}
+
+/// Fetch every planned company into run `run_id`, recording each result as it lands (the worker of
+/// `start_scan`). Stops taking companies once the run is cancelled. Returns the run's final status and summary.
+pub(crate) fn execute_scan(core: &Core, run_id: Id, plan: ScanPlan) -> Result<(RunStatus, ScanSummary)> {
+    let db = &core.db;
+    let ScanPlan { companies, filters } = plan;
     // Python supersedes each company's unreviewed snapshots right before fetching it; doing it for all of
     // them before the parallel fetch is equivalent.
     for c in &companies {
         scans::supersede_needs_review(db, c.id)?;
     }
-    let ctx = FetchContext {
-        filters: filters.clone(),
-    };
+    let ctx = FetchContext { filters };
 
-    let mut slots: Vec<Option<ScanCompanyResult>> = vec![None; companies.len()];
+    let mut results: Vec<ScanCompanyResult> = Vec::with_capacity(companies.len());
     let mut processing_error: Option<Error> = None;
     let next = AtomicUsize::new(0);
+    let cancelled = AtomicBool::new(false);
     let (tx, rx) = mpsc::channel::<(usize, Result<FetchResult>)>();
     std::thread::scope(|s| {
         for _ in 0..SCAN_WORKERS.min(companies.len()) {
             let tx = tx.clone();
-            let (next, companies, ctx) = (&next, &companies, &ctx);
+            let (next, companies, ctx, cancelled) = (&next, &companies, &ctx, &cancelled);
             s.spawn(move || loop {
+                if cancelled.load(Ordering::SeqCst) || model::runs::cancel_requested(db, run_id).unwrap_or(false) {
+                    cancelled.store(true, Ordering::SeqCst);
+                    break;
+                }
                 let i = next.fetch_add(1, Ordering::SeqCst);
                 let Some(c) = companies.get(i) else { break };
                 let res = scrape::fetch_company_listing(core.http.as_ref(), &c.careers_url, ctx, &adapters::resolve);
@@ -162,43 +181,43 @@ fn scan_companies(core: &Core, input: ScanCompaniesInput) -> Result<ScanCompanie
             });
         }
         drop(tx);
-        // DB writes stay on the calling thread, in completion order.
+        // DB writes stay on this thread, in completion order.
         for (i, res) in rx {
             if processing_error.is_some() {
                 continue;
             }
-            match record_listing(core, run.id, &companies[i], res) {
-                Ok(entry) => slots[i] = Some(entry),
-                Err(e) => processing_error = Some(e),
+            let recorded = record_listing(core, run_id, &companies[i], res).and_then(|entry| {
+                let failed = entry.status == ScanResultStatus::Error;
+                model::runs::record(db, run_id, failed, &serde_json::to_value(&entry)?)?;
+                Ok(entry)
+            });
+            match recorded {
+                Ok(entry) => results.push(entry),
+                Err(e) => {
+                    // Stop the workers too.
+                    cancelled.store(true, Ordering::SeqCst);
+                    processing_error = Some(e);
+                }
             }
         }
     });
     if let Some(e) = processing_error {
         return Err(e);
     }
-
-    let results: Vec<ScanCompanyResult> = slots.into_iter().flatten().collect();
-    let review: Vec<ScanCompanyResult> = results
-        .iter()
-        .filter(|r| r.status == ScanResultStatus::NeedsReview)
-        .cloned()
-        .collect();
     let count = |s: ScanResultStatus| results.iter().filter(|r| r.status == s).count() as u32;
     let summary = ScanSummary {
         companies: results.len() as u32,
         auto: count(ScanResultStatus::Auto),
-        needs_review: review.len() as u32,
+        needs_review: count(ScanResultStatus::NeedsReview),
         errors: count(ScanResultStatus::Error),
         new_positions_auto: results.iter().filter_map(|r| r.counts).map(|c| c.new).sum(),
     };
-    scans::finish_run(db, run.id, &summary)?;
-    Ok(ScanCompaniesOutput {
-        run_id: run.id,
-        summary,
-        filters,
-        results,
-        snapshots_to_review: review,
-    })
+    let status = if cancelled.load(Ordering::SeqCst) && results.len() < companies.len() {
+        RunStatus::Cancelled
+    } else {
+        RunStatus::Finished
+    };
+    Ok((status, summary))
 }
 
 /// One company's fetch outcome â†’ DB rows and the result entry (the body of the loop in fetch_listings.py).
@@ -562,12 +581,12 @@ impl HostLimiter {
     }
 }
 
-fn fetch_details(core: &Core, input: FetchDetailsInput) -> Result<Vec<FetchDetailResult>> {
-    let db = &core.db;
+/// The positions `start_fetch_details` will download, chosen before it returns.
+pub(crate) fn plan_details(core: &Core, input: &FetchDetailsInput) -> Result<Vec<Position>> {
     let limit = input.limit.unwrap_or(50);
-    let workers = input.workers.unwrap_or(4).max(1);
-    let candidates = positions::detail_candidates(db, &input.position_ids, &input.company_ids, !input.refetch_thin)?;
-    let todo: Vec<Position> = candidates
+    let candidates =
+        positions::detail_candidates(&core.db, &input.position_ids, &input.company_ids, !input.refetch_thin)?;
+    Ok(candidates
         .into_iter()
         .filter(|p| {
             !input.refetch_thin || p.description.is_empty() || {
@@ -576,18 +595,34 @@ fn fetch_details(core: &Core, input: FetchDetailsInput) -> Result<Vec<FetchDetai
             }
         })
         .take(limit)
-        .collect();
+        .collect())
+}
 
+/// Download the planned detail pages into run `run_id`, saving each description that improves on the stored one
+/// and recording every result as it lands (the worker of `start_fetch_details`). Returns the final status and a
+/// summary `{saved, failed}`.
+pub(crate) fn execute_details(
+    core: &Core,
+    run_id: Id,
+    todo: Vec<Position>,
+    workers: usize,
+) -> Result<(RunStatus, serde_json::Value)> {
+    let db = &core.db;
     let limiter = HostLimiter::default();
     let next = AtomicUsize::new(0);
+    let cancelled = AtomicBool::new(false);
     let (tx, rx) = mpsc::channel::<(usize, Result<String>)>();
-    let mut out = Vec::new();
+    let (mut handled, mut saved, mut failed) = (0usize, 0u32, 0u32);
     let mut save_error: Option<Error> = None;
     std::thread::scope(|s| {
-        for _ in 0..workers.min(todo.len()) {
+        for _ in 0..workers.max(1).min(todo.len()) {
             let tx = tx.clone();
-            let (next, todo, limiter) = (&next, &todo, &limiter);
+            let (next, todo, limiter, cancelled) = (&next, &todo, &limiter, &cancelled);
             s.spawn(move || loop {
+                if cancelled.load(Ordering::SeqCst) || model::runs::cancel_requested(db, run_id).unwrap_or(false) {
+                    cancelled.store(true, Ordering::SeqCst);
+                    break;
+                }
                 let i = next.fetch_add(1, Ordering::SeqCst);
                 let Some(p) = todo.get(i) else { break };
                 let res = limiter.run(netloc(&p.url), || scrape::fetch_page_text(core.http.as_ref(), &p.url));
@@ -599,37 +634,65 @@ fn fetch_details(core: &Core, input: FetchDetailsInput) -> Result<Vec<FetchDetai
         drop(tx);
         // Results in completion order (Python's as_completed); DB writes on this thread.
         for (i, res) in rx {
+            if save_error.is_some() {
+                continue;
+            }
             let pos = &todo[i];
-            let text = match res {
-                Ok(t) => t,
-                Err(e) => {
-                    out.push(FetchDetailResult::Failed {
-                        error: e.to_string().chars().take(200).collect(),
-                    });
-                    continue;
+            let result = match res {
+                Err(e) => FetchDetailResult::Failed {
+                    id: pos.id,
+                    title: pos.title.clone(),
+                    error: e.to_string().chars().take(200).collect(),
+                },
+                Ok(text) => {
+                    let job_text = scrape::has_job_text(&text, JOB_TEXT_MARKERS);
+                    let chars = text.chars().count();
+                    let improved = job_text || chars > pos.description.chars().count();
+                    if improved {
+                        if let Err(e) = positions::set_description(db, pos.id, &text) {
+                            cancelled.store(true, Ordering::SeqCst);
+                            save_error = Some(e);
+                            continue;
+                        }
+                    }
+                    FetchDetailResult::Done {
+                        id: pos.id,
+                        title: pos.title.clone(),
+                        chars,
+                        job_text,
+                        saved: improved,
+                    }
                 }
             };
-            let job_text = scrape::has_job_text(&text, JOB_TEXT_MARKERS);
-            let chars = text.chars().count();
-            let improved = job_text || chars > pos.description.chars().count();
-            if improved && save_error.is_none() {
-                if let Err(e) = positions::set_description(db, pos.id, &text) {
-                    save_error = Some(e);
-                }
+            let is_failure = matches!(result, FetchDetailResult::Failed { .. });
+            let recorded = serde_json::to_value(&result)
+                .map_err(Error::from)
+                .and_then(|v| model::runs::record(db, run_id, is_failure, &v));
+            if let Err(e) = recorded {
+                cancelled.store(true, Ordering::SeqCst);
+                save_error = Some(e);
+                continue;
             }
-            out.push(FetchDetailResult::Done {
-                id: pos.id,
-                title: pos.title.clone(),
-                chars,
-                job_text,
-                saved: improved,
-            });
+            handled += 1;
+            match result {
+                FetchDetailResult::Failed { .. } => failed += 1,
+                FetchDetailResult::Done { saved: true, .. } => saved += 1,
+                FetchDetailResult::Done { .. } => {}
+            }
         }
     });
     if let Some(e) = save_error {
         return Err(e);
     }
-    Ok(out)
+    let status = if cancelled.load(Ordering::SeqCst) && handled < todo.len() {
+        RunStatus::Cancelled
+    } else {
+        RunStatus::Finished
+    };
+    Ok((
+        status,
+        serde_json::json!({"positions": handled, "saved": saved, "failed": failed}),
+    ))
 }
 
 // ------------------------------------------------------------------------------------------------ status

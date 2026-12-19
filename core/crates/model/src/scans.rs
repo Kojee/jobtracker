@@ -57,7 +57,7 @@ pub fn get_run(db: &Db, id: Id) -> Result<ScanRun> {
 pub fn create_run(db: &Db) -> Result<ScanRun> {
     let c = db.conn();
     c.execute(
-        "INSERT INTO scan_run (started_at, summary) VALUES (?1, '{}')",
+        "INSERT INTO scan_run (started_at, summary, status, heartbeat_at) VALUES (?1, '{}', 'running', ?1)",
         [now_text()],
     )
     .db()?;
@@ -68,7 +68,7 @@ pub fn finish_run(db: &Db, id: Id, summary: &ScanSummary) -> Result<ScanRun> {
     let c = db.conn();
     let n = c
         .execute(
-            "UPDATE scan_run SET finished_at = ?1, summary = ?2 WHERE id = ?3",
+            "UPDATE scan_run SET finished_at = ?1, summary = ?2, status = 'finished' WHERE id = ?3",
             params![now_text(), sql::to_json(summary)?, id],
         )
         .db()?;
@@ -83,7 +83,7 @@ pub fn list_runs(db: &Db, limit: usize) -> Result<Vec<ScanRun>> {
     let c = db.conn();
     let mut stmt = c
         .prepare(&format!(
-            "SELECT {RUN_COLS} FROM scan_run ORDER BY started_at DESC, id DESC LIMIT ?1"
+            "SELECT {RUN_COLS} FROM scan_run WHERE kind = 'scan' ORDER BY started_at DESC, id DESC LIMIT ?1"
         ))
         .db()?;
     let rows = stmt
@@ -94,7 +94,7 @@ pub fn list_runs(db: &Db, limit: usize) -> Result<Vec<ScanRun>> {
 
 pub(crate) fn last_run_c(c: &Connection) -> Result<Option<ScanRun>> {
     c.query_row(
-        &format!("SELECT {RUN_COLS} FROM scan_run ORDER BY started_at DESC, id DESC LIMIT 1"),
+        &format!("SELECT {RUN_COLS} FROM scan_run WHERE kind = 'scan' ORDER BY started_at DESC, id DESC LIMIT 1"),
         [],
         run_from_row,
     )
@@ -104,6 +104,16 @@ pub(crate) fn last_run_c(c: &Connection) -> Result<Option<ScanRun>> {
 
 pub fn last_run(db: &Db) -> Result<Option<ScanRun>> {
     last_run_c(&db.conn())
+}
+
+/// Snapshots of run `run_id` still waiting for apply_scan.
+pub fn pending_review_ids(db: &Db, run_id: Id) -> Result<Vec<Id>> {
+    let c = db.conn();
+    let mut stmt = c
+        .prepare("SELECT id FROM snapshot WHERE run_id = ?1 AND status = 'needs_review' ORDER BY id")
+        .db()?;
+    let rows = stmt.query_map([run_id], |r| r.get(0)).db()?;
+    rows.collect::<rusqlite::Result<Vec<_>>>().db()
 }
 
 // ------------------------------------------------------------------------------------- snapshots

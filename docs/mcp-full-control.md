@@ -212,7 +212,8 @@ without asking an agent.
 - Documents: read, save (including the base CV and cover letters), list and restore revisions, delete, upload a CV.
 - Skills: set the user's level, rename, merge, delete.
 - Captures: delete, list by status. Scan history: list runs and snapshots.
-- Background scans: `scan_companies` and `fetch_details` return an id at once and a status tool reports progress.
+- Background scans: done. `start_scan` and `start_fetch_details` return a run at once; `get_run`, `list_runs` and
+  `cancel_run` follow it (`core/crates/mcp/src/runs.rs`).
   Today they outlast the client's timeout while the app keeps working.
 
 ## Not exposed

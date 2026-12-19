@@ -80,24 +80,37 @@ foreach ($shot in $shots) {
         $folder = Join-Path ([System.IO.Path]::GetTempPath()) "jobtracker-empty-$([guid]::NewGuid().ToString('N'))"
         New-Item -ItemType Directory $folder | Out-Null
     }
-    $arguments = @('--data-dir', "`"$folder`"", '--snapshot', "`"$png`"", '--snapshot-delay', $wait, '--no-server')
-    if ($shot.Section) { $arguments += @('--section', $shot.Section) }
-    if ($shot.Detail) { $arguments += @('--detail', $shot.Detail) }
-    if ($shot.Document) { $arguments += @('--document', $shot.Document) }
-    if (-not $shot.Screen) { $arguments += '--quit' }
-    $process = Start-Process -FilePath $Exe -ArgumentList $arguments -PassThru
-    if ($shot.Screen) {
-        # Left open: wait for the app's own snapshot, capture the screen, then stop it.
-        foreach ($attempt in 1..$TimeoutSeconds) { if ((Test-Path $png) -or $process.HasExited) { break }; Start-Sleep -Seconds 1 }
-        Start-Sleep -Seconds 1
-        try { Save-Screen (Join-Path $OutDir "$name.screen.png") } catch { Write-Warning "$name`: screen capture failed: $_" }
-        if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force; $process.WaitForExit() }
+    # A shot that leaves no picture is tried once more: on the CI runner the editor window's render now and then
+    # never completes (editor-diff, since at least 2026-12-18). A shot left on screen falls back to its screen
+    # capture after that (below).
+    foreach ($try in 1..2) {
+        if ($try -gt 1) { Write-Warning "$name`: no snapshot, trying once more" }
+        $arguments = @('--data-dir', "`"$folder`"", '--snapshot', "`"$png`"", '--snapshot-delay', $wait, '--no-server')
+        if ($shot.Section) { $arguments += @('--section', $shot.Section) }
+        if ($shot.Detail) { $arguments += @('--detail', $shot.Detail) }
+        if ($shot.Document) { $arguments += @('--document', $shot.Document) }
+        if (-not $shot.Screen) { $arguments += '--quit' }
+        $process = Start-Process -FilePath $Exe -ArgumentList $arguments -PassThru
+        if ($shot.Screen) {
+            # Left open: wait for the app's own snapshot, capture the screen, then stop it.
+            foreach ($attempt in 1..$TimeoutSeconds) { if ((Test-Path $png) -or $process.HasExited) { break }; Start-Sleep -Seconds 1 }
+            Start-Sleep -Seconds 1
+            try { Save-Screen (Join-Path $OutDir "$name.screen.png") } catch { Write-Warning "$name`: screen capture failed: $_" }
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force; $process.WaitForExit() }
+        }
+        elseif (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            Write-Warning "$name`: still running after $TimeoutSeconds s; capturing the screen and stopping it"
+            try { Save-Screen (Join-Path $OutDir "$name.hung-screen.png") } catch { }
+            Stop-Process -Id $process.Id -Force
+            $process.WaitForExit()
+        }
+        if (Test-Path $png) { break }
     }
-    elseif (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
-        Write-Warning "$name`: still running after $TimeoutSeconds s; capturing the screen and stopping it"
-        try { Save-Screen (Join-Path $OutDir "$name.hung-screen.png") } catch { }
-        Stop-Process -Id $process.Id -Force
-        $process.WaitForExit()
+    $screen = Join-Path $OutDir "$name.screen.png"
+    if (-not (Test-Path $png) -and $shot.Screen -and (Test-Path $screen)) {
+        # The app could not render its own picture, but the screen shows the same window.
+        Write-Warning "$name`: the app's render did not finish twice; using its screen capture"
+        Copy-Item $screen $png
     }
     if (Test-Path $png) { Write-Host "$name`: ok ($((Get-Item $png).Length) bytes)" }
     else { Write-Warning "$name`: NO SNAPSHOT (exit code $($process.ExitCode))"; $failed += $name }

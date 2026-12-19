@@ -37,6 +37,30 @@ macro_rules! string_enum {
 }
 
 string_enum! {
+    /// What a background run does.
+    RunKind {
+        /// Fetch careers pages (`start_scan`).
+        Scan => "scan",
+        /// Download job descriptions (`start_fetch_details`).
+        Details => "details",
+    }
+}
+
+string_enum! {
+    /// Where a background run is.
+    RunStatus {
+        Running => "running",
+        Finished => "finished",
+        /// Stopped by `cancel_run`; what was done before stays saved.
+        Cancelled => "cancelled",
+        /// Stopped by an error, in `error`.
+        Failed => "failed",
+        /// The app stopped while it ran.
+        Interrupted => "interrupted",
+    }
+}
+
+string_enum! {
     /// Whether a company's careers page can be scanned.
     ScrapeStatus { Untested => "untested", Ok => "ok", Unscrapable => "unscrapable", Paused => "paused" }
 }

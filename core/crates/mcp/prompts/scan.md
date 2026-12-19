@@ -10,21 +10,32 @@ JSON. Work autonomously; only stop for questions you truly cannot answer.
 
 ## 1. Fetch
 
-Call `scan_companies` with `{}`.
+Call `start_scan` with `{}`. It returns at once with a `run` (`id`, `status: running`, `total` companies) and the
+active `filters`; the pages are fetched in the background.
 Options: `company_ids: [<id>, ...]` to scan specific companies, `include_unscrapable: true` to retry blocked ones.
+If `already_running` is true, a scan was already going (perhaps from an earlier attempt): follow that run, and
+start your own once it has ended if it didn't cover the companies you wanted. Never start a scan just because a
+call seemed slow: check `list_runs` with `{"status": "running"}` first.
 
-To follow a company the tracker does not have yet (the user names one, or `results` is empty because no companies
+To follow a company the tracker does not have yet (the user names one, or the run's `total` is 0 because no companies
 are tracked), add it with `create_company` `{"name": "...", "careers_url": "<page listing its open positions>"}`
 (`website` and `notes` optional). A name already in the tracker comes back with `created: false` and is left as it
-was. Then scan the new ones with `{"company_ids": [<id>, ...]}`.
+was. Then scan the new ones with `start_scan` `{"company_ids": [<id>, ...]}`.
 
-The output has `filters` (title keywords, excluded title keywords, allowed locations, excluded locations), `results` per company and `snapshots_to_review`.
+Follow the run with `get_run` `{"run_id": <id>, "wait_seconds": 20, "after": <next_after>}` (the first time,
+`next_after` is the one `start_scan` returned). Each answer brings the `results` finished since the last one (pass its `next_after` the next time), the
+run's progress (`done` of `total`), `snapshots_to_review` (this run's pages still waiting for you) and `filters`
+(title keywords, excluded title keywords, allowed locations, excluded locations). Review pages as they arrive
+(step 2) between calls: you don't need to wait for the whole scan. The run is over when `run.status` is no longer
+`running`: `finished`, `cancelled`, `failed` (see `run.error`) or `interrupted` (the app stopped; start a new
+scan for the companies not in its results).
+
 Companies on a known ATS (Ashby, Lever, Greenhouse, Workable, SmartRecruiters, Workday, Deel, Gem, ...) are parsed
 and saved automatically (`status: auto`). Companies with `status: error` could not be fetched at all. The rest are
 `needs_review` and have a `snapshot_id` (and `text_chars`, the length of the page text): a readable text rendering
 of the page where links are written as `[anchor text](absolute url)`.
 
-## 2. Review each snapshot in `snapshots_to_review`
+## 2. Review each page in `snapshots_to_review`
 
 Read the page with `get_snapshot_text` `{"snapshot_id": <id>}`. For long pages (`truncated: true`; `total_lines`
 tells you the size) read on in chunks with `offset` and `limit` (0-based line numbers), e.g. 2000 lines at a time.
@@ -60,7 +71,8 @@ Before marking illegible, check whether the text contains a link to the *real* l
 jobs" link to an ATS board or a `/jobs/search` page). If so, update the company's careers URL instead and
 rescan just that company (`company_id` is in the snapshot's entry):
 1. `update_company` with `{"company_id": <id>, "careers_url": "<better url>"}`
-2. `scan_companies` with `{"company_ids": [<id>]}`
+2. `start_scan` with `{"company_ids": [<id>]}` once the current scan has ended (one scan runs at a time), then
+   follow it with `get_run`
 
 (The app recognises the classic ATS URL shapes (Ashby, Lever, Greenhouse, Workable, SmartRecruiters, Workday, Oracle
 HCM, Deel, Gem). Besides those it knows Amazon's search API and Eightfold sites such as Netflix. It also has site
@@ -91,10 +103,12 @@ Captures are never filtered: the user chose that page deliberately. For junk cal
 ## 4. Descriptions
 
 Positions discovered from HTML listings have no description yet. Fetch them (detail pages are downloaded and
-converted to text; this is scripted, you do not need to read them): `fetch_details` with
-`{"workers": 6, "limit": 300}`.
-Then refetch descriptions that came back as navigation/boilerplate (no job text): `fetch_details` with
-`{"refetch_thin": true, "workers": 6, "limit": 300}`. Positions whose description changes after scoring should be re-scored by `/match` for those position ids.
+converted to text; this is scripted, you do not need to read them): `start_fetch_details` with
+`{"workers": 6, "limit": 300}`, and follow the run with `get_run` (`wait_seconds: 20`) until it ends. You can start
+it as soon as the scan has ended, and review remaining pages while it runs.
+Then refetch descriptions that came back as navigation/boilerplate (no job text): `start_fetch_details` with
+`{"refetch_thin": true, "workers": 6, "limit": 300}`, followed the same way. Positions whose description changes
+after scoring should be re-scored by `/match` for those position ids.
 
 ## 5. Report
 
